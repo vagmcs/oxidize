@@ -1,3 +1,5 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+
 *,
 *::before,
 *::after {
@@ -66,11 +68,21 @@ html:has(.light) {
 body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    font-family: Inter, system-ui, sans-serif;
     background: var(--bg);
     color: var(--text-primary);
     transition:
         background 150ms ease,
         color 150ms ease;
+}
+
+button,
+input,
+select,
+textarea {
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
 }
 
 /* ── Scrollbars ─────────────────────────────────────────────── */
@@ -142,6 +154,8 @@ body {
     font-size: 12px;
     font-weight: 500;
     font-family: inherit;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
     background: transparent;
     color: var(--text-secondary);
     cursor: pointer;

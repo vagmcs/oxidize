@@ -282,7 +282,7 @@ fn App() -> Element {
 
         div {
             class: match theme() { Some(true) => "dark", Some(false) => "light", None => "" },
-            style: "display:flex; height:100vh; background:var(--bg); color:var(--text-primary); font-family:Inter,system-ui,sans-serif; overflow:hidden;",
+            style: "display:flex; height:100vh; background:var(--bg); color:var(--text-primary); overflow:hidden;",
 
             Sidebar {
                 selection: selection(),
@@ -392,7 +392,7 @@ fn Sidebar(
                 button {
                     class: "btn-add-feed",
                     onclick: move |_| on_add_feed.call(()),
-                    "+ Add Feed"
+                    "Add Feed"
                 }
             }
         }
@@ -820,7 +820,7 @@ fn AddFeedModal(on_close: EventHandler<()>) -> Element {
                         placeholder: "https://example.com/feed.xml",
                         value: "{url_value}",
                         oninput: move |evt| url_value.set(evt.value()),
-                        style: "padding:9px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text-primary); font-size:14px; font-family:inherit; width:100%;",
+                        style: "padding:9px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text-primary); font-size:14px; width:100%;",
                     }
                 }
 
@@ -871,12 +871,12 @@ fn AddFeedModal(on_close: EventHandler<()>) -> Element {
                 // Action buttons
                 div { style: "display:flex; gap:10px; justify-content:flex-end;",
                     button {
-                        style: "padding:8px 18px; border:1px solid var(--border); background:transparent; color:var(--text-secondary); font-size:13px; font-weight:500; border-radius:8px; cursor:pointer; font-family:inherit;",
+                        style: "padding:8px 18px; border:1px solid var(--border); background:transparent; color:var(--text-secondary); font-size:13px; font-weight:500; border-radius:8px; cursor:pointer;",
                         onclick: move |_| on_close.call(()),
                         "Cancel"
                     }
                     button {
-                        style: "padding:8px 18px; border:none; background:var(--accent); color:#ffffff; font-size:13px; font-weight:600; border-radius:8px; cursor:pointer; font-family:inherit;",
+                        style: "padding:8px 18px; border:none; background:var(--accent); color:#ffffff; font-size:13px; font-weight:600; border-radius:8px; cursor:pointer;",
                         onclick: move |_| on_close.call(()),
                         "Add"
                     }
