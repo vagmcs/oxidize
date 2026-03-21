@@ -107,6 +107,86 @@ body {
     background: rgba(217, 119, 6, 0.04) !important;
 }
 
+/* ── Add Feed button ─────────────────────────────────────────── */
+.btn-add-feed {
+    width: 100%;
+    padding: 8px 0;
+    border: 1px solid var(--accent);
+    background: transparent;
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: inherit;
+    transition:
+        background 150ms ease,
+        color 150ms ease;
+}
+.btn-add-feed:hover {
+    background: var(--accent);
+    color: #ffffff;
+}
+
+/* ── Category pill selector (Add Feed modal) ────────────────── */
+.cat-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.cat-pill {
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    font-family: inherit;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition:
+        background 150ms ease,
+        color 150ms ease,
+        border-color 150ms ease;
+}
+
+.cat-pill:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.cat-pill.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+}
+
+.cat-pill.new-pill {
+    border-style: dashed;
+}
+
+.cat-pill.new-pill.active {
+    background: transparent;
+    color: var(--accent);
+}
+
+.new-cat-input {
+    margin-top: 8px;
+}
+
+.new-cat-input input {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+}
+
 /* ── Article cards ──────────────────────────────────────────── */
 .article-card-inner {
     transition: background 100ms ease;

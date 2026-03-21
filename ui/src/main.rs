@@ -240,7 +240,7 @@ fn mock_articles() -> Vec<Article> {
 // dedicated enum so the semantics are unambiguous:
 //
 //   Selection::All              → show every article
-//   Selection::Starred          → show starred articles
+//   Selection::Starred          → show pinned articles
 //   Selection::Category(id)     → show all articles whose feed
 //                                 belongs to that category
 //   Selection::Feed(id)         → show articles for one feed
@@ -278,6 +278,7 @@ fn App() -> Element {
 
     rsx! {
         document::Link { rel: "stylesheet", href: asset!("/assets/style.css") }
+        document::Script { src: "https://unpkg.com/@phosphor-icons/web@2.1.1/src/index.js" }
 
         div {
             class: match theme() { Some(true) => "dark", Some(false) => "light", None => "" },
@@ -332,7 +333,7 @@ fn Sidebar(
     let feeds = mock_feeds();
     let is_starred_active = selection == Selection::Starred;
     let collapsed: Signal<Vec<u32>> = use_signal(Vec::new);
-    let theme_icon = if is_dark { "☀" } else { "☾" };
+    let theme_icon_class = if is_dark { "ph ph-sun" } else { "ph ph-moon" };
     let theme_title = if is_dark {
         "Switch to light mode"
     } else {
@@ -354,7 +355,7 @@ fn Sidebar(
                     title: "{theme_title}",
                     style: "background:transparent; border:none; cursor:pointer; font-size:15px; color:var(--text-muted); padding:2px 4px; line-height:1;",
                     onclick: move |_| on_toggle_theme.call(()),
-                    "{theme_icon}"
+                    i { class: "{theme_icon_class}" }
                 }
             }
             div { style: "height:1px; background:var(--border); margin:0 16px;" }
@@ -366,8 +367,8 @@ fn Sidebar(
                     class: "nav-row",
                     style: "display:flex; align-items:center; gap:6px; padding:7px 16px; cursor:pointer; border-radius:6px; margin:0 6px; background:{nav_bg(is_starred_active)};",
                     onclick: move |_| on_select.call(Selection::Starred),
-                    span { style: "font-size:13px; color:{nav_color(is_starred_active)};", "★" }
-                    span { style: "font-size:13px; font-weight:500; color:{nav_color(is_starred_active)};", "Starred" }
+                    i { class: "ph ph-push-pin", style: "font-size:14px; color:{nav_color(is_starred_active)};" }
+                    span { style: "font-size:13px; font-weight:500; color:{nav_color(is_starred_active)};", "Pinned" }
                 }
 
                 div { style: "height:1px; background:var(--border); margin:8px 16px;" }
@@ -389,7 +390,7 @@ fn Sidebar(
             // Add Feed button
             div { style: "padding:16px;",
                 button {
-                    style: "width:100%; padding:8px 0; border:1px solid var(--accent); background:transparent; color:var(--accent); font-size:13px; font-weight:500; border-radius:8px; cursor:pointer; font-family:inherit;",
+                    class: "btn-add-feed",
                     onclick: move |_| on_add_feed.call(()),
                     "+ Add Feed"
                 }
@@ -415,9 +416,13 @@ fn SidebarCategory(
         .into_iter()
         .filter(|f| f.category_id == cat_id)
         .collect();
-    let cat_unread: u32 = cat_feeds.iter().map(|f| f.unread).sum();
+
     let is_collapsed = collapsed.read().contains(&cat_id);
-    let arrow = if is_collapsed { "▸" } else { "▾" };
+    let arrow_class = if is_collapsed {
+        "ph ph-caret-right"
+    } else {
+        "ph ph-caret-down"
+    };
     let is_cat_active = selection == Selection::Category(cat_id);
 
     rsx! {
@@ -431,7 +436,7 @@ fn SidebarCategory(
                 style: "display:flex; align-items:center; gap:6px;",
                 // Collapse/expand chevron — stops propagation so it doesn't also fire the category select
                 span {
-                    style: "font-size:10px; color:var(--text-muted); padding:2px 4px;",
+                    style: "font-size:12px; color:var(--text-muted); padding:2px 4px; display:flex; align-items:center;",
                     onclick: move |evt| {
                         evt.stop_propagation();
                         let mut list = collapsed.read().clone();
@@ -442,7 +447,7 @@ fn SidebarCategory(
                         }
                         *collapsed.write() = list;
                     },
-                    "{arrow}"
+                    i { class: "{arrow_class}" }
                 }
                 span {
                     style: "font-size:11px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:{nav_color(is_cat_active)};",
@@ -450,9 +455,7 @@ fn SidebarCategory(
                 }
             }
 
-            if cat_unread > 0 {
-                UnreadBadge { count: cat_unread, active: is_cat_active }
-            }
+
         }
 
         // Feed rows (only when not collapsed)
@@ -547,7 +550,7 @@ fn ArticleList(
     // Derive a human-readable header title
     let header_title: &str = match &selection {
         Selection::All => "All Feeds",
-        Selection::Starred => "Starred",
+        Selection::Starred => "Pinned",
         Selection::Category(cat_id) => categories
             .iter()
             .find(|c| c.id == *cat_id)
@@ -645,7 +648,7 @@ fn ArticleCard(
                             "{article.feed_name} · {article.age}"
                         }
                         if article.is_starred {
-                            span { style: "font-size:12px; color:var(--accent); flex-shrink:0;", "★" }
+                            i { class: "ph ph-push-pin-fill", style: "font-size:13px; color:var(--accent); flex-shrink:0;" }
                         }
                     }
                 }
@@ -707,16 +710,20 @@ fn ReaderEmpty() -> Element {
 
 #[component]
 fn ReaderContent(article: Article) -> Element {
-    let star_char = if article.is_starred { "★" } else { "☆" };
+    let pin_icon_class = if article.is_starred {
+        "ph ph-push-pin-fill"
+    } else {
+        "ph ph-push-pin"
+    };
     let star_color = if article.is_starred {
         "var(--accent)"
     } else {
         "var(--text-muted)"
     };
     let star_title = if article.is_starred {
-        "Starred"
+        "Unpin article"
     } else {
-        "Not starred"
+        "Pin article"
     };
     let body = article.body;
 
@@ -740,7 +747,7 @@ fn ReaderContent(article: Article) -> Element {
                 span {
                     style: "font-size:22px; color:{star_color}; cursor:pointer; flex-shrink:0; margin-top:4px; user-select:none;",
                     title: "{star_title}",
-                    "{star_char}"
+                    i { class: "{pin_icon_class}", style: "font-size:22px;" }
                 }
             }
 
@@ -770,9 +777,20 @@ fn ReaderContent(article: Article) -> Element {
 // AddFeedModal
 // ─────────────────────────────────────────────────────────────
 
+#[derive(Clone, PartialEq)]
+enum CategoryChoice {
+    Existing(u32),
+    New,
+}
+
 #[component]
 fn AddFeedModal(on_close: EventHandler<()>) -> Element {
     let mut url_value: Signal<String> = use_signal(String::new);
+    let categories = mock_categories();
+    let first_cat_id = categories.first().map(|c| c.id).unwrap_or(1);
+    let mut cat_choice: Signal<CategoryChoice> =
+        use_signal(move || CategoryChoice::Existing(first_cat_id));
+    let mut new_cat_name: Signal<String> = use_signal(String::new);
 
     rsx! {
         div {
@@ -785,20 +803,17 @@ fn AddFeedModal(on_close: EventHandler<()>) -> Element {
             },
 
             div {
-                style: "position:relative; z-index:1001; background:var(--surface); border:1px solid var(--border); border-radius:16px; width:400px; padding:32px; display:flex; flex-direction:column; gap:20px; box-shadow:0 24px 64px rgba(0,0,0,0.45);",
+                style: "position:relative; z-index:1001; background:var(--surface); border:1px solid var(--border); border-radius:16px; width:440px; padding:32px; display:flex; flex-direction:column; gap:20px; box-shadow:0 24px 64px rgba(0,0,0,0.45);",
                 onclick: move |evt| evt.stop_propagation(),
 
+                // Title
                 span {
                     style: "font-size:17px; font-weight:600; color:var(--text-primary);",
                     "Add Feed"
                 }
 
+                // Feed URL field
                 div { style: "display:flex; flex-direction:column; gap:6px;",
-                    label {
-                        style: "font-size:12px; font-weight:500; color:var(--text-secondary);",
-                        r#for: "feed-url",
-                        "Feed URL"
-                    }
                     input {
                         id: "feed-url",
                         r#type: "url",
@@ -809,6 +824,51 @@ fn AddFeedModal(on_close: EventHandler<()>) -> Element {
                     }
                 }
 
+                // Category picker
+                div { style: "display:flex; flex-direction:column; gap:8px;",
+                    label {
+                        style: "font-size:12px; font-weight:500; color:var(--text-secondary);",
+                        "Category"
+                    }
+                    div { class: "cat-pills",
+                        // Existing category pills
+                        for cat in categories.iter() {
+                            {
+                                let cat_id = cat.id;
+                                let cat_name = cat.name;
+                                rsx! {
+                                    button {
+                                        key: "{cat_id}",
+                                        class: if cat_choice() == CategoryChoice::Existing(cat_id) { "cat-pill active" } else { "cat-pill" },
+                                        onclick: move |_| cat_choice.set(CategoryChoice::Existing(cat_id)),
+                                        "{cat_name}"
+                                    }
+                                }
+                            }
+                        }
+                        // "New category…" pill
+                        button {
+                            class: if cat_choice() == CategoryChoice::New { "cat-pill new-pill active" } else { "cat-pill new-pill" },
+                            onclick: move |_| cat_choice.set(CategoryChoice::New),
+                            "+ New category"
+                        }
+                    }
+
+                    // Inline input — only visible when "New" is selected
+                    if cat_choice() == CategoryChoice::New {
+                        div { class: "new-cat-input",
+                            input {
+                                r#type: "text",
+                                placeholder: "Category name…",
+                                value: "{new_cat_name}",
+                                oninput: move |evt| new_cat_name.set(evt.value()),
+                                autofocus: true,
+                            }
+                        }
+                    }
+                }
+
+                // Action buttons
                 div { style: "display:flex; gap:10px; justify-content:flex-end;",
                     button {
                         style: "padding:8px 18px; border:1px solid var(--border); background:transparent; color:var(--text-secondary); font-size:13px; font-weight:500; border-radius:8px; cursor:pointer; font-family:inherit;",
