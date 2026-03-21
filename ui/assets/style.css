@@ -201,6 +201,32 @@ textarea {
     outline: none;
 }
 
+/* ── Resize handles ─────────────────────────────────────────── */
+.resize-handle {
+    width: 4px;
+    min-width: 4px;
+    height: 100vh;
+    cursor: col-resize;
+    background: transparent;
+    transition: background 150ms ease;
+    position: relative;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.resize-handle:hover,
+.resize-handle.dragging {
+    background: var(--accent);
+}
+
+/* Full-screen drag capture overlay — active only while dragging */
+.drag-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    cursor: col-resize;
+}
+
 /* ── Article cards ──────────────────────────────────────────── */
 .article-card-inner {
     transition: background 100ms ease;
@@ -217,6 +243,14 @@ input:focus {
 }
 
 /* ── Prose (article reader body) ────────────────────────────── */
+/* ── Truncated title tooltip ────────────────────────────────── */
+.article-title {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
 .prose {
     font-family: Georgia, "Times New Roman", serif;
     font-size: 18px;

@@ -276,15 +276,25 @@ fn App() -> Element {
     let mut theme: Signal<Option<bool>> = use_signal(|| None);
     let is_dark = theme() == Some(true);
 
+    // Resizable column widths (px)
+    let mut sidebar_width: Signal<f64> = use_signal(|| 240.0);
+    let mut list_width: Signal<f64> = use_signal(|| 340.0);
+
+    // Drag state: which handle is active + last mouse X
+    let mut dragging: Signal<Option<&'static str>> = use_signal(|| None); // "sidebar" | "list"
+    let mut drag_start_x: Signal<f64> = use_signal(|| 0.0);
+    let mut drag_start_w: Signal<f64> = use_signal(|| 0.0);
+
     rsx! {
         document::Link { rel: "stylesheet", href: asset!("/assets/style.css") }
         document::Script { src: "https://unpkg.com/@phosphor-icons/web@2.1.1/src/index.js" }
 
         div {
             class: match theme() { Some(true) => "dark", Some(false) => "light", None => "" },
-            style: "display:flex; height:100vh; background:var(--bg); color:var(--text-primary); overflow:hidden;",
+            style: "display:flex; height:100vh; background:var(--bg); color:var(--text-primary); overflow:hidden; position:relative;",
 
             Sidebar {
+                width: sidebar_width(),
                 selection: selection(),
                 is_dark,
                 on_select: move |sel: Selection| {
@@ -297,14 +307,59 @@ fn App() -> Element {
                 },
             }
 
+            // Handle between sidebar and article list
+            ResizeHandle {
+                is_dragging: dragging() == Some("sidebar"),
+                onmousedown: move |x: f64| {
+                    dragging.set(Some("sidebar"));
+                    drag_start_x.set(x);
+                    drag_start_w.set(sidebar_width());
+                },
+            }
+
             ArticleList {
+                width: list_width(),
                 selection: selection(),
                 selected_article_id: selected_article_id(),
                 on_select_article: move |id: u32| selected_article_id.set(Some(id)),
             }
 
+            // Handle between article list and reader
+            ResizeHandle {
+                is_dragging: dragging() == Some("list"),
+                onmousedown: move |x: f64| {
+                    dragging.set(Some("list"));
+                    drag_start_x.set(x);
+                    drag_start_w.set(list_width());
+                },
+            }
+
             ReaderPane {
                 selected_article_id: selected_article_id(),
+            }
+
+            // Full-screen overlay that captures mousemove/mouseup during a drag
+            if dragging().is_some() {
+                div {
+                    class: "drag-overlay",
+                    onmousemove: move |evt| {
+                        let dx = evt.client_coordinates().x as f64 - drag_start_x();
+                        match dragging() {
+                            Some("sidebar") => {
+                                let w = (drag_start_w() + dx).clamp(180.0, 340.0);
+                                sidebar_width.set(w);
+                            }
+                            Some("list") => {
+                                let w = (drag_start_w() + dx).clamp(240.0, 500.0);
+                                list_width.set(w);
+                            }
+                            _ => {}
+                        }
+                    },
+                    onmouseup: move |_| dragging.set(None),
+                    // Also cancel if the mouse leaves the window
+                    onmouseleave: move |_| dragging.set(None),
+                }
             }
         }
 
@@ -318,11 +373,34 @@ fn App() -> Element {
 }
 
 // ─────────────────────────────────────────────────────────────
+// ResizeHandle
+// ─────────────────────────────────────────────────────────────
+
+#[component]
+fn ResizeHandle(is_dragging: bool, onmousedown: EventHandler<f64>) -> Element {
+    let class = if is_dragging {
+        "resize-handle dragging"
+    } else {
+        "resize-handle"
+    };
+    rsx! {
+        div {
+            class: "{class}",
+            onmousedown: move |evt| {
+                evt.prevent_default();
+                onmousedown.call(evt.client_coordinates().x as f64);
+            },
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
 // Sidebar
 // ─────────────────────────────────────────────────────────────
 
 #[component]
 fn Sidebar(
+    width: f64,
     selection: Selection,
     is_dark: bool,
     on_select: EventHandler<Selection>,
@@ -342,7 +420,7 @@ fn Sidebar(
 
     rsx! {
         div {
-            style: "width:240px; min-width:240px; height:100vh; overflow-y:auto; background:var(--surface); border-right:1px solid var(--border); display:flex; flex-direction:column;",
+            style: "width:{width}px; min-width:{width}px; height:100vh; overflow-y:auto; background:var(--surface); display:flex; flex-direction:column;",
 
             // App title row + theme toggle
             div {
@@ -524,6 +602,7 @@ fn UnreadBadge(count: u32, active: bool) -> Element {
 
 #[component]
 fn ArticleList(
+    width: f64,
     selection: Selection,
     selected_article_id: Option<u32>,
     on_select_article: EventHandler<u32>,
@@ -565,7 +644,7 @@ fn ArticleList(
 
     rsx! {
         div {
-            style: "width:340px; min-width:340px; height:100vh; overflow-y:auto; background:var(--bg); border-right:1px solid var(--border); display:flex; flex-direction:column;",
+            style: "width:{width}px; min-width:{width}px; height:100vh; overflow-y:auto; background:var(--bg); display:flex; flex-direction:column;",
 
             // Sticky header
             div {
@@ -638,7 +717,9 @@ fn ArticleCard(
 
                 div { style: "flex:1; min-width:0;",
                     div {
-                        style: "font-size:13px; font-weight:{title_weight}; color:var(--text-primary); line-height:1.4; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; margin-bottom:4px;",
+                        class: "article-title",
+                        style: "font-size:13px; font-weight:{title_weight}; color:var(--text-primary); line-height:1.4; margin-bottom:4px;",
+                        title: "{article.title}",
                         "{article.title}"
                     }
                     div {
