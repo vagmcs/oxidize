@@ -97,10 +97,6 @@ fn ReaderEmpty() -> Element {
         div {
             style: "display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; gap:16px;",
             span {
-                style: "font-size:72px; font-weight:800; color:var(--border); letter-spacing:-4px; line-height:1; user-select:none;",
-                "O"
-            }
-            span {
                 style: "font-size:14px; color:var(--text-muted);",
                 "Select an article to read"
             }

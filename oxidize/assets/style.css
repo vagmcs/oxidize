@@ -320,8 +320,15 @@ textarea {
     flex-shrink: 0;
 }
 
-.resize-handle:hover,
-.resize-handle.dragging {
+.resize-handle:hover::after,
+.resize-handle.dragging::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 1px;
+    height: 100%;
     background: var(--accent);
 }
 
@@ -343,7 +350,7 @@ textarea {
 
 /* ── Focus ring ─────────────────────────────────────────────── */
 input:focus {
-    outline: 2px solid var(--accent);
+    outline: 1px solid var(--accent);
     outline-offset: 0;
     border-color: var(--accent) !important;
 }
