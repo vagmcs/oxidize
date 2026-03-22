@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 
 use crate::pages::home::{FeedsRefresh, Selection};
-use crate::server_fns::{ArticleDto, CategoryDto, list_articles, list_categories, toggle_article_pinned};
+use crate::server_fns::{ArticleDto, CategoryDto, list_articles, list_categories, mark_article_read, toggle_article_pinned};
 
 fn selection_key(s: &Selection) -> String {
     match s {
@@ -140,17 +140,23 @@ fn ArticleCard(
     } else {
         "transparent"
     };
-    let dot_bg = if !article.is_read {
-        "var(--accent)"
-    } else {
-        "transparent"
-    };
+    let dot_bg = if !article.is_read { "var(--accent)" } else { "transparent" };
+    let title_color = if !article.is_read { "var(--text-primary)" } else { "var(--text-muted)" };
     let title_weight = if !article.is_read { "600" } else { "400" };
 
     rsx! {
         div {
             style: "position:relative; cursor:pointer;",
-            onclick: move |_| on_select.call(article_id),
+            onclick: move |_| {
+                on_select.call(article_id);
+                if !article.is_read {
+                    spawn(async move {
+                        if mark_article_read(article_id).await.is_ok() {
+                            feeds_refresh += 1;
+                        }
+                    });
+                }
+            },
 
             div {
                 class: "article-card-inner",
@@ -164,7 +170,7 @@ fn ArticleCard(
                 div { style: "flex:1; min-width:0;",
                     div {
                         class: "article-title",
-                        style: "font-size:13px; font-weight:{title_weight}; color:var(--text-primary); line-height:1.4; margin-bottom:4px;",
+                        style: "font-size:13px; font-weight:{title_weight}; color:{title_color}; line-height:1.4; margin-bottom:4px;",
                         title: "{article.title}",
                         "{article.title}"
                     }

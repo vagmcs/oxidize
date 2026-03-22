@@ -31,6 +31,33 @@ pub async fn list_feeds(pool: &SqlitePool) -> Result<Vec<Feed>, DbError> {
     rows.iter().map(row_to_feed).collect()
 }
 
+/// Return every feed with its unread article count, ordered by title.
+///
+/// Uses a single LEFT JOIN so the result is fetched in one query.
+pub async fn list_feeds_with_unread(pool: &SqlitePool) -> Result<Vec<(Feed, i64)>, DbError> {
+    use sqlx::Row;
+
+    let rows = sqlx::query(
+        "SELECT f.id, f.url, f.title, f.category_id, f.last_fetched, \
+         COUNT(CASE WHEN a.is_read = 0 THEN 1 END) AS unread_count \
+         FROM feeds f \
+         LEFT JOIN articles a ON a.feed_id = f.id \
+         GROUP BY f.id \
+         ORDER BY f.title ASC",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(DbError::Sqlx)?;
+
+    rows.iter()
+        .map(|row| {
+            let feed = row_to_feed(row)?;
+            let count: i64 = row.try_get("unread_count").map_err(DbError::Sqlx)?;
+            Ok((feed, count))
+        })
+        .collect()
+}
+
 /// Return all feeds belonging to a specific category.
 pub async fn list_feeds_by_category(
     pool: &SqlitePool,

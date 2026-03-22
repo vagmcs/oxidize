@@ -50,6 +50,7 @@ pub struct FeedDto {
     pub title: String,
     pub category_id: i64,
     pub last_fetched: String,
+    pub unread_count: i64,
 }
 
 /// An article as seen by the frontend — includes precomputed display fields.
@@ -201,25 +202,26 @@ pub async fn list_feeds() -> Result<Vec<FeedDto>, ServerFnError> {
     use axum::Extension;
     use dioxus_fullstack_core::FullstackContext;
 
-    use crate::api::feeds::list as db_list;
+    use crate::db::feed::list_feeds_with_unread;
 
     let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
         .await
         .map(|ext| ext.0)
         .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
 
-    let feeds = db_list(&pool)
+    let feeds = list_feeds_with_unread(&pool)
         .await
         .map_err(|e| ServerFnError::new(e.to_string()))?;
 
     Ok(feeds
         .into_iter()
-        .map(|f| FeedDto {
+        .map(|(f, unread_count)| FeedDto {
             id: f.id,
             url: f.url,
             title: f.title,
             category_id: f.category_id,
             last_fetched: f.last_fetched,
+            unread_count,
         })
         .collect())
 }
@@ -287,6 +289,7 @@ pub async fn add_feed(
             title: feed.title,
             category_id: feed.category_id,
             last_fetched: feed.last_fetched,
+            unread_count: article_count,
         },
         article_count: article_count as usize,
     })
@@ -323,6 +326,7 @@ pub async fn update_feed(
         title: feed.title,
         category_id: feed.category_id,
         last_fetched: feed.last_fetched,
+        unread_count: 0,
     })
 }
 
@@ -670,4 +674,26 @@ pub async fn toggle_article_pinned(id: i64) -> Result<bool, ServerFnError> {
         .map_err(|e| ServerFnError::new(e.to_string()))?;
 
     Ok(new_value != 0)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// mark_article_read
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Mark an article as read.
+#[server]
+pub async fn mark_article_read(id: i64) -> Result<(), ServerFnError> {
+    use axum::Extension;
+    use dioxus_fullstack_core::FullstackContext;
+
+    use crate::db::article::mark_article_read as db_mark_read;
+
+    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
+        .await
+        .map(|ext| ext.0)
+        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+
+    db_mark_read(&pool, id, true)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))
 }

@@ -181,6 +181,8 @@ fn SidebarCategory(
         .filter(|f| f.category_id == cat_id)
         .collect();
 
+    let cat_unread: i64 = cat_feeds.iter().map(|f| f.unread_count).sum();
+
     let is_collapsed = collapsed.read().contains(&cat_id);
     let arrow_class = if is_collapsed {
         "ph ph-caret-right"
@@ -189,7 +191,9 @@ fn SidebarCategory(
     };
     let is_cat_active = selection == Selection::Category(cat_id);
     let mut hovered = use_signal(|| false);
+    let mut edit_hovered = use_signal(|| false);
     let edit_icon_opacity = if hovered() { "1" } else { "0" };
+    let edit_icon_color = if edit_hovered() { "var(--text-primary)" } else { "var(--text-muted)" };
 
     rsx! {
         // Category header — clicking selects the whole category
@@ -222,9 +226,17 @@ fn SidebarCategory(
                     "{cat_name}"
                 }
             }
+            if cat_unread > 0 {
+                span {
+                    style: "flex-shrink:0; font-size:10px; font-weight:600; color:var(--accent); background:rgba(217,119,6,0.12); border-radius:10px; padding:1px 6px; line-height:1.6; margin-right:2px;",
+                    "{cat_unread}"
+                }
+            }
             button {
                 title: "Edit category",
-                style: "flex-shrink:0; background:transparent; border:none; cursor:pointer; padding:2px 4px; color:var(--text-muted); font-size:13px; line-height:1; border-radius:4px; opacity:{edit_icon_opacity}; transition:opacity 0.15s;",
+                style: "flex-shrink:0; background:transparent; border:none; cursor:pointer; padding:2px 4px; color:{edit_icon_color}; font-size:13px; line-height:1; border-radius:4px; opacity:{edit_icon_opacity}; transition:opacity 0.15s, color 0.1s;",
+                onmouseenter: move |_| edit_hovered.set(true),
+                onmouseleave: move |_| edit_hovered.set(false),
                 onclick: {
                     let cat = CategoryDto { id: cat_id, name: cat_name.clone() };
                     move |evt: Event<MouseData>| {
@@ -265,8 +277,17 @@ fn SidebarFeedRow(
     let feed_id = feed.id;
     let is_active = selection == Selection::Feed(feed_id);
     let mut hovered = use_signal(|| false);
+    let mut edit_hovered = use_signal(|| false);
 
     let edit_icon_opacity = if hovered() { "1" } else { "0" };
+    let edit_icon_color = if edit_hovered() { "var(--text-primary)" } else { "var(--text-muted)" };
+    let feed_color = if is_active {
+        "var(--accent)"
+    } else if feed.unread_count > 0 {
+        "var(--text-primary)"
+    } else {
+        "var(--text-muted)"
+    };
 
     rsx! {
         div {
@@ -276,12 +297,14 @@ fn SidebarFeedRow(
             onmouseenter: move |_| hovered.set(true),
             onmouseleave: move |_| hovered.set(false),
             span {
-                style: "font-size:13px; color:{nav_color(is_active)}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0;",
+                style: "font-size:13px; color:{feed_color}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0;",
                 "{feed.title}"
             }
             button {
                 title: "Edit feed",
-                style: "flex-shrink:0; background:transparent; border:none; cursor:pointer; padding:2px 4px; color:var(--text-muted); font-size:13px; line-height:1; border-radius:4px; opacity:{edit_icon_opacity}; transition:opacity 0.15s;",
+                style: "flex-shrink:0; background:transparent; border:none; cursor:pointer; padding:2px 4px; color:{edit_icon_color}; font-size:13px; line-height:1; border-radius:4px; opacity:{edit_icon_opacity}; transition:opacity 0.15s, color 0.1s;",
+                onmouseenter: move |_| edit_hovered.set(true),
+                onmouseleave: move |_| edit_hovered.set(false),
                 onclick: {
                     let feed = feed.clone();
                     move |evt: Event<MouseData>| {
