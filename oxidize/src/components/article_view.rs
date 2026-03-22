@@ -144,21 +144,7 @@ fn ReaderContent(article: ArticleDto, reader_font: ReaderFont) -> Element {
 
     use_effect(move || {
         spawn(async move {
-            let _ = document::eval(r#"
-                (function() {
-                    var el = document.querySelector('.prose');
-                    if (el && window.renderMathInElement) {
-                        renderMathInElement(el, {
-                            delimiters: [
-                                { left: '$$',  right: '$$',  display: true  },
-                                { left: '\\[', right: '\\]', display: true  },
-                                { left: '\\(', right: '\\)', display: false }
-                            ],
-                            throwOnError: false
-                        });
-                    }
-                })();
-            "#).await;
+            let _ = document::eval("if (window.renderProse) renderProse();").await;
         });
     });
 

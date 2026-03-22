@@ -100,7 +100,9 @@ pub fn App() -> Element {
         document::Script { src: "https://unpkg.com/@phosphor-icons/web@2.1.1/src/index.js" }
         document::Script { src: "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" }
         document::Script { src: "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" }
+        document::Script { src: "https://unpkg.com/@highlightjs/cdn-assets@11.10.0/highlight.min.js" }
         document::Script { src: asset!("/assets/prose-links.js") }
+        document::Script { src: asset!("/assets/prose-render.js") }
 
         div {
             class: match theme() { Some(true) => "dark", Some(false) => "light", None => "" },
