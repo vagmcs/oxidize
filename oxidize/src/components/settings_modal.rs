@@ -60,6 +60,27 @@ impl ReaderFont {
 }
 
 // ─────────────────────────────────────────────────────────────
+// RetentionPolicy
+// ─────────────────────────────────────────────────────────────
+
+#[derive(Clone, PartialEq, Copy)]
+pub enum RetentionPolicy {
+    Daily,
+    Weekly,
+    Monthly,
+}
+
+impl RetentionPolicy {
+    pub fn description(self) -> &'static str {
+        match self {
+            RetentionPolicy::Daily => "Keep read articles for 1 day",
+            RetentionPolicy::Weekly => "Keep read articles for 1 week",
+            RetentionPolicy::Monthly => "Keep read articles for 1 month",
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
 // SettingsModal
 // ─────────────────────────────────────────────────────────────
 
@@ -67,8 +88,10 @@ impl ReaderFont {
 pub fn SettingsModal(
     reader_font: ReaderFont,
     on_change_font: EventHandler<ReaderFont>,
+    retention: Signal<RetentionPolicy>,
     on_close: EventHandler<()>,
 ) -> Element {
+    let current_retention = retention();
     let all_fonts = [
         ReaderFont::CrimsonPro,
         ReaderFont::Merriweather,
@@ -144,6 +167,40 @@ pub fn SettingsModal(
                             style: "font-size:15px; line-height:1.7; color:var(--text-primary); font-family:{reader_font.css_value()}; margin:0;",
                             "The quick brown fox jumps over the lazy dog."
                         }
+                    }
+                }
+
+                // Retention policy section
+                div {
+                    style: "display:flex; flex-direction:column; gap:14px;",
+
+                    span {
+                        style: "font-size:13px; font-weight:600; color:var(--text-primary);",
+                        "Read Article Retention"
+                    }
+
+                    div {
+                        style: "display:flex; gap:8px;",
+                        button {
+                            class: if current_retention == RetentionPolicy::Daily { "retention-btn active" } else { "retention-btn" },
+                            onclick: move |_| retention.set(RetentionPolicy::Daily),
+                            "1 day"
+                        }
+                        button {
+                            class: if current_retention == RetentionPolicy::Weekly { "retention-btn active" } else { "retention-btn" },
+                            onclick: move |_| retention.set(RetentionPolicy::Weekly),
+                            "1 week"
+                        }
+                        button {
+                            class: if current_retention == RetentionPolicy::Monthly { "retention-btn active" } else { "retention-btn" },
+                            onclick: move |_| retention.set(RetentionPolicy::Monthly),
+                            "1 month"
+                        }
+                    }
+
+                    span {
+                        style: "font-size:12px; color:var(--text-muted);",
+                        "{current_retention.description()}"
                     }
                 }
 

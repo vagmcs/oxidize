@@ -7,7 +7,7 @@ use crate::components::article_list::ArticleList;
 use crate::components::article_view::ReaderPane;
 use crate::components::edit_category_modal::EditCategoryModal;
 use crate::components::edit_feed_modal::EditFeedModal;
-use crate::components::settings_modal::{ReaderFont, SettingsModal};
+use crate::components::settings_modal::{ReaderFont, RetentionPolicy, SettingsModal};
 use crate::components::sidebar::Sidebar;
 use crate::server_fns::{CategoryDto, FeedDto};
 
@@ -84,6 +84,7 @@ pub fn App() -> Element {
     let is_dark = theme().unwrap_or(false);
     let mut show_settings_modal: Signal<bool> = use_signal(|| false);
     let mut reader_font: Signal<ReaderFont> = use_signal(|| ReaderFont::CrimsonPro);
+    let retention: Signal<RetentionPolicy> = use_signal(|| RetentionPolicy::Weekly);
 
     // Resizable column widths (px)
     let mut sidebar_width: Signal<f64> = use_signal(|| 240.0);
@@ -238,6 +239,7 @@ pub fn App() -> Element {
             SettingsModal {
                 reader_font: reader_font(),
                 on_change_font: move |f: ReaderFont| reader_font.set(f),
+                retention,
                 on_close: move |_: ()| show_settings_modal.set(false),
             }
         }
