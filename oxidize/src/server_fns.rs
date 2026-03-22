@@ -71,6 +71,16 @@ pub struct ArticleDto {
     pub age: String,
 }
 
+/// Persisted user preferences, transferred across the WASM boundary as plain strings.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SettingsDto {
+    pub font: String,
+    pub retention: String,
+    pub show_read: bool,
+    /// `None` = follow OS; `"light"` / `"dark"` = explicit override.
+    pub theme: Option<String>,
+}
+
 /// The result of a successful `add_feed` call.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AddFeedResult {
@@ -694,6 +704,58 @@ pub async fn mark_article_read(id: i64) -> Result<(), ServerFnError> {
         .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
 
     db_mark_read(&pool, id, true)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// get_settings
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Load the persisted user preferences (font, retention, show_read, theme).
+#[server]
+pub async fn get_settings() -> Result<SettingsDto, ServerFnError> {
+    use axum::Extension;
+    use dioxus_fullstack_core::FullstackContext;
+
+    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
+        .await
+        .map(|ext| ext.0)
+        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+
+    let s = crate::db::settings::get(&pool)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))?;
+
+    Ok(SettingsDto {
+        font: s.font,
+        retention: s.retention,
+        show_read: s.show_read,
+        theme: s.theme,
+    })
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// save_settings
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Persist the current user preferences.
+#[server]
+pub async fn save_settings(
+    font: String,
+    retention: String,
+    show_read: bool,
+    theme: Option<String>,
+) -> Result<(), ServerFnError> {
+    use axum::Extension;
+    use dioxus_fullstack_core::FullstackContext;
+
+    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
+        .await
+        .map(|ext| ext.0)
+        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+
+    crate::db::settings::upsert(&pool, &font, &retention, show_read, theme.as_deref())
         .await
         .map_err(|e| ServerFnError::new(e.to_string()))
 }

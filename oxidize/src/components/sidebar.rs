@@ -82,7 +82,7 @@ pub fn Sidebar(
             div {
                 style: "padding:20px 16px 12px; display:flex; align-items:center; justify-content:space-between;",
                 span {
-                    style: "font-size:16px; font-weight:600; color:var(--accent); letter-spacing:-0.3px;",
+                    style: "font-size:16px; font-weight:600; color:var(--accent); letter-spacing:0.15em; text-transform:uppercase;",
                     "Oxidize"
                 }
                 div {

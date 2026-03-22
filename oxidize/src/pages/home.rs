@@ -9,7 +9,7 @@ use crate::components::edit_category_modal::EditCategoryModal;
 use crate::components::edit_feed_modal::EditFeedModal;
 use crate::components::settings_modal::{ReaderFont, RetentionPolicy, SettingsModal};
 use crate::components::sidebar::Sidebar;
-use crate::server_fns::{CategoryDto, FeedDto};
+use crate::server_fns::{CategoryDto, FeedDto, get_settings, save_settings};
 
 // ─────────────────────────────────────────────────────────────
 // Selection state
@@ -60,32 +60,79 @@ pub fn App() -> Element {
     let mut feeds_refresh: FeedsRefresh = use_context_provider(|| Signal::new(0u32));
     // Theme: None = follow OS, Some(true) = force dark, Some(false) = force light
     let mut theme: Signal<Option<bool>> = use_signal(|| None);
+    let mut show_settings_modal: Signal<bool> = use_signal(|| false);
+    let mut reader_font: Signal<ReaderFont> = use_signal(|| ReaderFont::Nunito);
+    let retention: Signal<RetentionPolicy> = use_signal(|| RetentionPolicy::Weekly);
+    let show_read: Signal<bool> = use_signal(|| false);
 
-    // On first mount, detect the OS colour-scheme so the toggle always knows
-    // what the *current* visual state is, even before the user has clicked.
+    // Guard that prevents the save effect from firing before settings are loaded.
+    let settings_loaded: Signal<bool> = use_signal(|| false);
+
+    // On first mount, load persisted settings from the server and apply them.
+    // Falls back to OS colour-scheme detection when no theme has been saved.
     use_effect(move || {
+        let mut settings_loaded = settings_loaded;
+        let mut reader_font = reader_font;
+        let mut retention = retention;
+        let mut show_read = show_read;
         let mut theme = theme;
         spawn(async move {
-            if theme.peek().is_none() {
-                let result = document::eval(
-                    "return window.matchMedia('(prefers-color-scheme: dark)').matches",
-                )
-                .await;
-                let os_dark = result.ok().and_then(|v| v.as_bool()).unwrap_or(false);
-                // Only write the detected value if the user hasn't clicked yet.
-                if theme.peek().is_none() {
+            if settings_loaded.peek().to_owned() {
+                return;
+            }
+            match get_settings().await {
+                Ok(s) => {
+                    reader_font.set(ReaderFont::from_key(&s.font));
+                    retention.set(RetentionPolicy::from_key(&s.retention));
+                    show_read.set(s.show_read);
+                    if let Some(ref t) = s.theme {
+                        theme.set(Some(t == "dark"));
+                    }
+                    settings_loaded.set(true);
+                    // OS fallback when no theme preference has been saved yet.
+                    if s.theme.is_none() {
+                        let result = document::eval(
+                            "return window.matchMedia('(prefers-color-scheme: dark)').matches",
+                        )
+                        .await;
+                        let os_dark = result.ok().and_then(|v| v.as_bool()).unwrap_or(false);
+                        if theme.peek().is_none() {
+                            theme.set(Some(os_dark));
+                        }
+                    }
+                }
+                Err(_) => {
+                    // On DB error keep defaults and fall back to OS detection.
+                    settings_loaded.set(true);
+                    let result = document::eval(
+                        "return window.matchMedia('(prefers-color-scheme: dark)').matches",
+                    )
+                    .await;
+                    let os_dark = result.ok().and_then(|v| v.as_bool()).unwrap_or(false);
                     theme.set(Some(os_dark));
                 }
             }
         });
     });
 
+    // Persist settings whenever any preference signal changes (after initial load).
+    // All signals are read unconditionally so they are ALL tracked from the very
+    // first run — avoiding the early-return subscription gap.
+    use_effect(move || {
+        let loaded = settings_loaded();
+        let font = reader_font().as_str().to_string();
+        let ret = retention().as_str().to_string();
+        let show_r = show_read();
+        let theme_str = theme().map(|d| if d { "dark" } else { "light" }.to_string());
+        if loaded {
+            spawn(async move {
+                let _ = save_settings(font, ret, show_r, theme_str).await;
+            });
+        }
+    });
+
     // is_dark reflects whichever source (signal or OS default) is in effect.
     let is_dark = theme().unwrap_or(false);
-    let mut show_settings_modal: Signal<bool> = use_signal(|| false);
-    let mut reader_font: Signal<ReaderFont> = use_signal(|| ReaderFont::Nunito);
-    let retention: Signal<RetentionPolicy> = use_signal(|| RetentionPolicy::Weekly);
-    let show_read: Signal<bool> = use_signal(|| false);
 
     // Resizable column widths (px)
     let mut sidebar_width: Signal<f64> = use_signal(|| 240.0);

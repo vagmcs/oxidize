@@ -22,6 +22,7 @@
 pub mod article;
 pub mod category;
 pub mod feed;
+pub mod settings;
 
 use thiserror::Error;
 

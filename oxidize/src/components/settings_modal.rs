@@ -57,6 +57,32 @@ impl ReaderFont {
             ReaderFont::AtkinsonHyperlegible => "font-family:'Atkinson Hyperlegible',sans-serif",
         }
     }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ReaderFont::CrimsonPro => "CrimsonPro",
+            ReaderFont::Merriweather => "Merriweather",
+            ReaderFont::Lora => "Lora",
+            ReaderFont::LibreBaskerville => "LibreBaskerville",
+            ReaderFont::EbGaramond => "EbGaramond",
+            ReaderFont::OpenDyslexic => "OpenDyslexic",
+            ReaderFont::Nunito => "Nunito",
+            ReaderFont::AtkinsonHyperlegible => "AtkinsonHyperlegible",
+        }
+    }
+
+    pub fn from_key(s: &str) -> Self {
+        match s {
+            "CrimsonPro" => ReaderFont::CrimsonPro,
+            "Merriweather" => ReaderFont::Merriweather,
+            "Lora" => ReaderFont::Lora,
+            "LibreBaskerville" => ReaderFont::LibreBaskerville,
+            "EbGaramond" => ReaderFont::EbGaramond,
+            "OpenDyslexic" => ReaderFont::OpenDyslexic,
+            "AtkinsonHyperlegible" => ReaderFont::AtkinsonHyperlegible,
+            _ => ReaderFont::Nunito,
+        }
+    }
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -76,6 +102,22 @@ impl RetentionPolicy {
             RetentionPolicy::Daily => "Keep read articles for 1 day",
             RetentionPolicy::Weekly => "Keep read articles for 1 week",
             RetentionPolicy::Monthly => "Keep read articles for 1 month",
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RetentionPolicy::Daily => "Daily",
+            RetentionPolicy::Weekly => "Weekly",
+            RetentionPolicy::Monthly => "Monthly",
+        }
+    }
+
+    pub fn from_key(s: &str) -> Self {
+        match s {
+            "Daily" => RetentionPolicy::Daily,
+            "Monthly" => RetentionPolicy::Monthly,
+            _ => RetentionPolicy::Weekly,
         }
     }
 }

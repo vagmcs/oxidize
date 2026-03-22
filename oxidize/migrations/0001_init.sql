@@ -41,3 +41,18 @@ CREATE INDEX IF NOT EXISTS articles_feed_id      ON articles(feed_id);
 CREATE INDEX IF NOT EXISTS articles_is_read      ON articles(is_read);
 CREATE INDEX IF NOT EXISTS articles_is_pinned    ON articles(is_pinned);
 CREATE INDEX IF NOT EXISTS articles_published_at ON articles(published_at);
+
+-- ── settings ───────────────────────────────────────────────────────────────────
+-- Single-row table (id = 1) that persists all user preferences.
+-- theme: NULL = follow OS, 'light', 'dark'
+
+CREATE TABLE IF NOT EXISTS settings (
+    id        INTEGER PRIMARY KEY CHECK (id = 1),
+    font      TEXT    NOT NULL DEFAULT 'Nunito',
+    retention TEXT    NOT NULL DEFAULT 'Weekly',
+    show_read INTEGER NOT NULL DEFAULT 0 CHECK (show_read IN (0, 1)),
+    theme     TEXT             -- NULL | 'light' | 'dark'
+);
+
+-- Seed the single settings row; ignored if it already exists.
+INSERT OR IGNORE INTO settings (id) VALUES (1);
