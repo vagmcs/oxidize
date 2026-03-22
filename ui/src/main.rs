@@ -331,7 +331,28 @@ fn App() -> Element {
     let mut show_add_feed_modal: Signal<bool> = use_signal(|| false);
     // Theme: None = follow OS, Some(true) = force dark, Some(false) = force light
     let mut theme: Signal<Option<bool>> = use_signal(|| None);
-    let is_dark = theme() == Some(true);
+
+    // On first mount, detect the OS colour-scheme so the toggle always knows
+    // what the *current* visual state is, even before the user has clicked.
+    use_effect(move || {
+        let mut theme = theme;
+        spawn(async move {
+            if theme.peek().is_none() {
+                let result = document::eval(
+                    "return window.matchMedia('(prefers-color-scheme: dark)').matches",
+                )
+                .await;
+                let os_dark = result.ok().and_then(|v| v.as_bool()).unwrap_or(false);
+                // Only write the detected value if the user hasn't clicked yet.
+                if theme.peek().is_none() {
+                    theme.set(Some(os_dark));
+                }
+            }
+        });
+    });
+
+    // is_dark reflects whichever source (signal or OS default) is in effect.
+    let is_dark = theme().unwrap_or(false);
     let mut show_settings_modal: Signal<bool> = use_signal(|| false);
     let mut reader_font: Signal<ReaderFont> = use_signal(|| ReaderFont::CrimsonPro);
 
@@ -362,7 +383,10 @@ fn App() -> Element {
                 },
                 on_add_feed: move |_: ()| show_add_feed_modal.set(true),
                 on_toggle_theme: move |_: ()| {
-                    theme.set(Some(!is_dark));
+                    // Read the signal directly so we always get the latest value,
+                    // not a stale capture from a previous render.
+                    let currently_dark = theme().unwrap_or(false);
+                    theme.set(Some(!currently_dark));
                 },
                 on_open_settings: move |_: ()| show_settings_modal.set(true),
             }
