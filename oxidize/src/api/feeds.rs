@@ -9,7 +9,7 @@
 
 use crate::db::DbError;
 use crate::db::feed::{
-    Feed, delete_feed, get_feed, insert_feed, list_feeds, move_feed_to_category,
+    Feed, delete_feed, get_feed, insert_feed, list_feeds, move_feed_to_category, update_feed,
 };
 
 use crate::feed::discover::discover_feed_url;
@@ -210,6 +210,16 @@ pub async fn move_to_category(
     category_id: i64,
 ) -> Result<Feed, FeedApiError> {
     Ok(move_feed_to_category(pool, feed_id, category_id).await?)
+}
+
+/// Update the title and category of a feed.
+pub async fn update(
+    pool: &sqlx::SqlitePool,
+    feed_id: i64,
+    title: &str,
+    category_id: i64,
+) -> Result<Feed, FeedApiError> {
+    Ok(update_feed(pool, feed_id, title, category_id).await?)
 }
 
 /// Delete a feed and all of its articles.

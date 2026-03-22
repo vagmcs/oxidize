@@ -82,6 +82,7 @@ pub struct AddFeedResult {
 // list_categories
 // ─────────────────────────────────────────────────────────────────────────────
 
+
 /// Return every category, sorted alphabetically, so the UI can populate the
 /// category picker in the Add Feed modal and the sidebar.
 #[server]
@@ -107,6 +108,55 @@ pub async fn list_categories() -> Result<Vec<CategoryDto>, ServerFnError> {
             name: c.name,
         })
         .collect())
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// rename_category
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Rename an existing category.
+#[server]
+pub async fn rename_category(id: i64, name: String) -> Result<CategoryDto, ServerFnError> {
+    use axum::Extension;
+    use dioxus_fullstack_core::FullstackContext;
+
+    use crate::api::categories::rename_category as db_rename;
+
+    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
+        .await
+        .map(|ext| ext.0)
+        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+
+    let cat = db_rename(&pool, id, &name)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))?;
+
+    Ok(CategoryDto {
+        id: cat.id,
+        name: cat.name,
+    })
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// delete_category
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Delete a category. Fails if the category still has feeds assigned to it.
+#[server]
+pub async fn delete_category(id: i64) -> Result<(), ServerFnError> {
+    use axum::Extension;
+    use dioxus_fullstack_core::FullstackContext;
+
+    use crate::api::categories::delete_category as db_delete;
+
+    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
+        .await
+        .map(|ext| ext.0)
+        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+
+    db_delete(&pool, id)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -240,6 +290,62 @@ pub async fn add_feed(
         },
         article_count: article_count as usize,
     })
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// update_feed
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Update the title and category of an existing feed subscription.
+#[server]
+pub async fn update_feed(
+    feed_id: i64,
+    title: String,
+    category_id: i64,
+) -> Result<FeedDto, ServerFnError> {
+    use axum::Extension;
+    use dioxus_fullstack_core::FullstackContext;
+
+    use crate::api::feeds::update as db_update;
+
+    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
+        .await
+        .map(|ext| ext.0)
+        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+
+    let feed = db_update(&pool, feed_id, &title, category_id)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))?;
+
+    Ok(FeedDto {
+        id: feed.id,
+        url: feed.url,
+        title: feed.title,
+        category_id: feed.category_id,
+        last_fetched: feed.last_fetched,
+    })
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// delete_feed
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Delete a feed and all its articles.
+#[server]
+pub async fn delete_feed(feed_id: i64) -> Result<(), ServerFnError> {
+    use axum::Extension;
+    use dioxus_fullstack_core::FullstackContext;
+
+    use crate::api::feeds::delete as db_delete;
+
+    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
+        .await
+        .map(|ext| ext.0)
+        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+
+    db_delete(&pool, feed_id)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

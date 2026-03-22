@@ -131,6 +131,100 @@ textarea {
     background: rgba(217, 119, 6, 0.04) !important;
 }
 
+/* ── Modal action buttons ───────────────────────────────────── */
+.modal-btn-delete {
+    padding: 8px 14px;
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    background: transparent;
+    color: #ef4444;
+    font-size: 13px;
+    font-weight: 500;
+    font-family: inherit;
+    border-radius: 8px;
+    cursor: pointer;
+    transition:
+        background 150ms ease,
+        border-color 150ms ease,
+        color 150ms ease;
+}
+.modal-btn-delete:hover:not(:disabled) {
+    background: #ef4444;
+    border-color: #ef4444;
+    color: #ffffff;
+}
+.modal-btn-delete:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.modal-btn-cancel {
+    padding: 8px 18px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+    font-family: inherit;
+    border-radius: 8px;
+    cursor: pointer;
+    transition:
+        background 150ms ease,
+        border-color 150ms ease,
+        color 150ms ease;
+}
+.modal-btn-cancel:hover:not(:disabled) {
+    border-color: var(--text-secondary);
+    color: var(--text-primary);
+}
+.modal-btn-cancel:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.modal-btn-save {
+    padding: 8px 18px;
+    border: none;
+    background: var(--accent);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: filter 150ms ease;
+}
+.modal-btn-save:hover:not(:disabled) {
+    filter: brightness(1.12);
+}
+.modal-btn-save:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+/* ── Copy URL button (Edit Feed modal) ──────────────────────── */
+.copy-url-btn {
+    flex-shrink: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    background: transparent;
+    border-radius: 8px;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    transition:
+        background 150ms ease,
+        color 150ms ease,
+        border-color 150ms ease;
+}
+.copy-url-btn:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+}
+
 /* ── Add Feed button ─────────────────────────────────────────── */
 .btn-add-feed {
     width: 100%;

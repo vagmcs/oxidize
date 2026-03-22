@@ -5,6 +5,7 @@ use dioxus::prelude::*;
 use crate::pages::home::{FeedsRefresh, Selection};
 use crate::server_fns::{CategoryDto, FeedDto, list_categories, list_feeds};
 
+
 // ─────────────────────────────────────────────────────────────
 // Style helpers
 // ─────────────────────────────────────────────────────────────
@@ -36,6 +37,8 @@ pub fn Sidebar(
     is_dark: bool,
     on_select: EventHandler<Selection>,
     on_add_feed: EventHandler<()>,
+    on_edit_feed: EventHandler<FeedDto>,
+    on_edit_category: EventHandler<CategoryDto>,
     on_toggle_theme: EventHandler<()>,
     on_open_settings: EventHandler<()>,
 ) -> Element {
@@ -138,6 +141,8 @@ pub fn Sidebar(
                                 selection: selection.clone(),
                                 collapsed,
                                 on_select,
+                                on_edit_feed,
+                                on_edit_category,
                             }
                         }
                     },
@@ -168,6 +173,8 @@ fn SidebarCategory(
     selection: Selection,
     collapsed: Signal<Vec<i64>>,
     on_select: EventHandler<Selection>,
+    on_edit_feed: EventHandler<FeedDto>,
+    on_edit_category: EventHandler<CategoryDto>,
 ) -> Element {
     let cat_feeds: Vec<FeedDto> = feeds
         .into_iter()
@@ -181,16 +188,20 @@ fn SidebarCategory(
         "ph ph-caret-down"
     };
     let is_cat_active = selection == Selection::Category(cat_id);
+    let mut hovered = use_signal(|| false);
+    let edit_icon_opacity = if hovered() { "1" } else { "0" };
 
     rsx! {
         // Category header — clicking selects the whole category
         div {
             class: "nav-row",
-            style: "display:flex; align-items:center; justify-content:space-between; padding:6px 16px; cursor:pointer; user-select:none; border-radius:6px; margin:0 6px; background:{nav_bg(is_cat_active)};",
+            style: "display:flex; align-items:center; justify-content:space-between; padding:6px 8px 6px 16px; cursor:pointer; user-select:none; border-radius:6px; margin:0 6px; background:{nav_bg(is_cat_active)};",
             onclick: move |_| on_select.call(Selection::Category(cat_id)),
+            onmouseenter: move |_| hovered.set(true),
+            onmouseleave: move |_| hovered.set(false),
 
             div {
-                style: "display:flex; align-items:center; gap:6px;",
+                style: "display:flex; align-items:center; gap:6px; flex:1; min-width:0;",
                 // Collapse/expand chevron — stops propagation so it doesn't also fire the category select
                 span {
                     style: "font-size:12px; color:var(--text-muted); padding:2px 4px; display:flex; align-items:center;",
@@ -207,9 +218,21 @@ fn SidebarCategory(
                     i { class: "{arrow_class}" }
                 }
                 span {
-                    style: "font-size:11px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:{nav_color(is_cat_active)};",
+                    style: "font-size:11px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:{nav_color(is_cat_active)}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;",
                     "{cat_name}"
                 }
+            }
+            button {
+                title: "Edit category",
+                style: "flex-shrink:0; background:transparent; border:none; cursor:pointer; padding:2px 4px; color:var(--text-muted); font-size:13px; line-height:1; border-radius:4px; opacity:{edit_icon_opacity}; transition:opacity 0.15s;",
+                onclick: {
+                    let cat = CategoryDto { id: cat_id, name: cat_name.clone() };
+                    move |evt: Event<MouseData>| {
+                        evt.stop_propagation();
+                        on_edit_category.call(cat.clone());
+                    }
+                },
+                i { class: "ph ph-pencil-simple" }
             }
         }
 
@@ -221,6 +244,7 @@ fn SidebarCategory(
                     feed: feed.clone(),
                     selection: selection.clone(),
                     on_select,
+                    on_edit_feed,
                 }
             }
         }
@@ -236,18 +260,36 @@ fn SidebarFeedRow(
     feed: FeedDto,
     selection: Selection,
     on_select: EventHandler<Selection>,
+    on_edit_feed: EventHandler<FeedDto>,
 ) -> Element {
     let feed_id = feed.id;
     let is_active = selection == Selection::Feed(feed_id);
+    let mut hovered = use_signal(|| false);
+
+    let edit_icon_opacity = if hovered() { "1" } else { "0" };
 
     rsx! {
         div {
             class: "nav-row",
-            style: "display:flex; align-items:center; justify-content:space-between; padding:6px 16px 6px 32px; cursor:pointer; border-radius:6px; margin:0 6px; background:{nav_bg(is_active)};",
+            style: "display:flex; align-items:center; justify-content:space-between; padding:6px 8px 6px 32px; cursor:pointer; border-radius:6px; margin:0 6px; background:{nav_bg(is_active)};",
             onclick: move |_| on_select.call(Selection::Feed(feed_id)),
+            onmouseenter: move |_| hovered.set(true),
+            onmouseleave: move |_| hovered.set(false),
             span {
-                style: "font-size:13px; color:{nav_color(is_active)}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;",
+                style: "font-size:13px; color:{nav_color(is_active)}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0;",
                 "{feed.title}"
+            }
+            button {
+                title: "Edit feed",
+                style: "flex-shrink:0; background:transparent; border:none; cursor:pointer; padding:2px 4px; color:var(--text-muted); font-size:13px; line-height:1; border-radius:4px; opacity:{edit_icon_opacity}; transition:opacity 0.15s;",
+                onclick: {
+                    let feed = feed.clone();
+                    move |evt: Event<MouseData>| {
+                        evt.stop_propagation();
+                        on_edit_feed.call(feed.clone());
+                    }
+                },
+                i { class: "ph ph-pencil-simple" }
             }
         }
     }

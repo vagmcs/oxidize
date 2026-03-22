@@ -5,8 +5,11 @@ use dioxus::prelude::*;
 use crate::components::add_feed_modal::AddFeedModal;
 use crate::components::article_list::ArticleList;
 use crate::components::article_view::ReaderPane;
+use crate::components::edit_category_modal::EditCategoryModal;
+use crate::components::edit_feed_modal::EditFeedModal;
 use crate::components::settings_modal::{ReaderFont, SettingsModal};
 use crate::components::sidebar::Sidebar;
+use crate::server_fns::{CategoryDto, FeedDto};
 
 // ─────────────────────────────────────────────────────────────
 // Selection state
@@ -51,6 +54,8 @@ pub fn App() -> Element {
     let mut selection: Signal<Selection> = use_signal(|| Selection::Starred);
     let mut selected_article_id: Signal<Option<i64>> = use_signal(|| None);
     let mut show_add_feed_modal: Signal<bool> = use_signal(|| false);
+    let mut editing_feed: Signal<Option<FeedDto>> = use_signal(|| None);
+    let mut editing_category: Signal<Option<CategoryDto>> = use_signal(|| None);
     // Shared refresh counter — increment to make the sidebar re-fetch feeds.
     let mut feeds_refresh: FeedsRefresh = use_context_provider(|| Signal::new(0u32));
     // Theme: None = follow OS, Some(true) = force dark, Some(false) = force light
@@ -107,6 +112,8 @@ pub fn App() -> Element {
                     selected_article_id.set(None);
                 },
                 on_add_feed: move |_: ()| show_add_feed_modal.set(true),
+                on_edit_feed: move |feed: FeedDto| editing_feed.set(Some(feed)),
+                on_edit_category: move |cat: CategoryDto| editing_category.set(Some(cat)),
                 on_toggle_theme: move |_: ()| {
                     // Read the signal directly so we always get the latest value,
                     // not a stale capture from a previous render.
@@ -180,6 +187,44 @@ pub fn App() -> Element {
                 on_feed_added: move |_: ()| {
                     show_add_feed_modal.set(false);
                     // Bump the refresh counter so the sidebar reloads.
+                    feeds_refresh += 1;
+                },
+            }
+        }
+        if let Some(feed) = editing_feed() {
+            EditFeedModal {
+                feed,
+                on_close: move |_: ()| editing_feed.set(None),
+                on_saved: move |_: ()| {
+                    editing_feed.set(None);
+                    feeds_refresh += 1;
+                },
+                on_deleted: move |_: ()| {
+                    editing_feed.set(None);
+                    // If we were viewing the deleted feed, reset to Starred.
+                    if matches!(selection(), Selection::Feed(_)) {
+                        selection.set(Selection::Starred);
+                        selected_article_id.set(None);
+                    }
+                    feeds_refresh += 1;
+                },
+            }
+        }
+        if let Some(cat) = editing_category() {
+            EditCategoryModal {
+                category: cat,
+                on_close: move |_: ()| editing_category.set(None),
+                on_saved: move |_: ()| {
+                    editing_category.set(None);
+                    feeds_refresh += 1;
+                },
+                on_deleted: move |_: ()| {
+                    editing_category.set(None);
+                    // If we were viewing the deleted category, reset to Starred.
+                    if matches!(selection(), Selection::Category(_)) {
+                        selection.set(Selection::Starred);
+                        selected_article_id.set(None);
+                    }
                     feeds_refresh += 1;
                 },
             }

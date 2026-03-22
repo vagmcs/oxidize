@@ -161,6 +161,45 @@ pub async fn move_feed_to_category(
         .ok_or_else(|| DbError::NotFound(format!("Feed {feed_id} not found after update")))
 }
 
+/// Update the title and category of a feed.
+///
+/// # Errors
+///
+/// - [`DbError::NotFound`] if the feed or the target category does not exist.
+pub async fn update_feed(
+    pool: &SqlitePool,
+    feed_id: i64,
+    title: &str,
+    category_id: i64,
+) -> Result<Feed, DbError> {
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM categories WHERE id = ?")
+        .bind(category_id)
+        .fetch_one(pool)
+        .await
+        .map_err(DbError::Sqlx)?;
+
+    if count == 0 {
+        return Err(DbError::NotFound(format!("Category {category_id} not found")));
+    }
+
+    let rows = sqlx::query("UPDATE feeds SET title = ?, category_id = ? WHERE id = ?")
+        .bind(title)
+        .bind(category_id)
+        .bind(feed_id)
+        .execute(pool)
+        .await
+        .map_err(DbError::Sqlx)?
+        .rows_affected();
+
+    if rows == 0 {
+        return Err(DbError::NotFound(format!("Feed {feed_id} not found")));
+    }
+
+    get_feed(pool, feed_id)
+        .await?
+        .ok_or_else(|| DbError::NotFound(format!("Feed {feed_id} not found after update")))
+}
+
 /// Update the `last_fetched` timestamp on a feed after a successful poll.
 pub async fn update_feed_last_fetched(
     pool: &SqlitePool,

@@ -67,8 +67,6 @@ pub fn AddFeedModal(on_close: EventHandler<()>, on_feed_added: EventHandler<()>)
     // bare `if` expressions inside RSX format strings (unsupported by the
     // dioxus RSX parser).
     let input_opacity = if is_loading { "0.6" } else { "1" };
-    let cancel_opacity = if is_loading { "0.5" } else { "1" };
-    let add_btn_opacity = if is_loading { "0.7" } else { "1" };
 
     // ── Submit handler ────────────────────────────────────────
     let handle_submit = move |_| {
@@ -167,7 +165,7 @@ pub fn AddFeedModal(on_close: EventHandler<()>, on_feed_added: EventHandler<()>)
                         div {
                             style: "display:flex; justify-content:flex-end;",
                             button {
-                                style: "padding:8px 18px; border:none; background:var(--accent); color:#ffffff; font-size:13px; font-weight:600; border-radius:8px; cursor:pointer;",
+                                class: "modal-btn-save",
                                 onclick: move |_| on_feed_added.call(()),
                                 "Done"
                             }
@@ -319,13 +317,13 @@ pub fn AddFeedModal(on_close: EventHandler<()>, on_feed_added: EventHandler<()>)
                     // Action buttons
                     div { style: "display:flex; gap:10px; justify-content:flex-end;",
                         button {
-                            style: "padding:8px 18px; border:1px solid var(--border); background:transparent; color:var(--text-secondary); font-size:13px; font-weight:500; border-radius:8px; cursor:pointer; opacity:{cancel_opacity};",
+                            class: "modal-btn-cancel",
                             disabled: is_loading,
                             onclick: move |_| on_close.call(()),
                             "Cancel"
                         }
                         button {
-                            style: "padding:8px 18px; border:none; background:var(--accent); color:#ffffff; font-size:13px; font-weight:600; border-radius:8px; cursor:pointer; opacity:{add_btn_opacity};",
+                            class: "modal-btn-save",
                             disabled: is_loading,
                             onclick: handle_submit,
                             if is_loading { "Adding…" } else { "Add Feed" }
