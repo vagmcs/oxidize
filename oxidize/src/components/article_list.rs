@@ -27,6 +27,7 @@ pub fn ArticleList(
     selection: Signal<Selection>,
     selected_article_id: Option<i64>,
     on_select_article: EventHandler<i64>,
+    show_read: Signal<bool>,
 ) -> Element {
     // Subscribe to the global refresh counter so we re-fetch whenever a feed
     // is added — same mechanism used by the sidebar.
@@ -48,8 +49,13 @@ pub fn ArticleList(
         Some(Ok(cats)) => cats.clone(),
         _ => vec![],
     };
+    let show_read_now = show_read();
     let articles: Vec<ArticleDto> = match &*articles_future.read() {
-        Some(Ok(arts)) => arts.clone(),
+        Some(Ok(arts)) => arts
+            .iter()
+            .filter(|a| show_read_now || !a.is_read || a.is_pinned)
+            .cloned()
+            .collect(),
         _ => vec![],
     };
 
@@ -76,10 +82,23 @@ pub fn ArticleList(
 
             // Sticky header
             div {
-                style: "padding:16px 16px 12px; position:sticky; top:0; background:var(--bg); z-index:1; border-bottom:1px solid var(--border);",
+                style: "padding:16px 16px 12px; position:sticky; top:0; background:var(--bg); z-index:1; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;",
                 span {
                     style: "font-size:11px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-muted);",
                     "{header_title}"
+                }
+                {
+                    let eye_color = if show_read_now { "var(--text-muted)" } else { "var(--accent)" };
+                    let eye_title = if show_read_now { "Hide read articles" } else { "Show read articles" };
+                    let eye_class = if show_read_now { "ph ph-eye" } else { "ph ph-eye-slash" };
+                    rsx! {
+                        button {
+                            title: "{eye_title}",
+                            style: "background:transparent; border:none; cursor:pointer; font-size:14px; color:{eye_color}; padding:2px 4px; line-height:1;",
+                            onclick: move |_| show_read.set(!show_read()),
+                            i { class: "{eye_class}" }
+                        }
+                    }
                 }
             }
 

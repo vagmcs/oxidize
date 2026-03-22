@@ -83,8 +83,9 @@ pub fn App() -> Element {
     // is_dark reflects whichever source (signal or OS default) is in effect.
     let is_dark = theme().unwrap_or(false);
     let mut show_settings_modal: Signal<bool> = use_signal(|| false);
-    let mut reader_font: Signal<ReaderFont> = use_signal(|| ReaderFont::CrimsonPro);
+    let mut reader_font: Signal<ReaderFont> = use_signal(|| ReaderFont::Nunito);
     let retention: Signal<RetentionPolicy> = use_signal(|| RetentionPolicy::Weekly);
+    let show_read: Signal<bool> = use_signal(|| false);
 
     // Resizable column widths (px)
     let mut sidebar_width: Signal<f64> = use_signal(|| 240.0);
@@ -144,6 +145,7 @@ pub fn App() -> Element {
                 selection,
                 selected_article_id: selected_article_id(),
                 on_select_article: move |id: i64| selected_article_id.set(Some(id)),
+                show_read,
             }
 
             // Handle between article list and reader
