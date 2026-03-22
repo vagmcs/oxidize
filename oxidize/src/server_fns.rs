@@ -286,7 +286,10 @@ pub async fn get_article(id: i64) -> Result<Option<ArticleDto>, ServerFnError> {
         feed_id: r.1,
         title: r.2,
         link: r.3,
-        content: r.4,
+        // Rewrite links so they open in a new tab. The Dioxus client-side
+        // router intercepts plain <a href="..."> clicks and swallows them;
+        // target="_blank" bypasses that interception entirely.
+        content: r.4.map(|html| html.replace("<a ", "<a target=\"_blank\" ")),
         author: r.5,
         published_at: r.6,
         is_read: r.7 != 0,

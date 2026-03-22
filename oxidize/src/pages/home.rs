@@ -92,6 +92,7 @@ pub fn App() -> Element {
     rsx! {
         document::Link { rel: "stylesheet", href: asset!("/assets/style.css") }
         document::Script { src: "https://unpkg.com/@phosphor-icons/web@2.1.1/src/index.js" }
+        document::Script { src: asset!("/assets/prose-links.js") }
 
         div {
             class: match theme() { Some(true) => "dark", Some(false) => "light", None => "" },

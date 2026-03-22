@@ -45,11 +45,14 @@ pub fn AddFeedModal(on_close: EventHandler<()>, on_feed_added: EventHandler<()>)
     // ── Load categories from the server ───────────────────────
     let categories_future = use_resource(list_categories);
 
-    // Once we have the category list, default the selection to the first one.
+    // Auto-select the first existing category once on load.
+    // A separate flag prevents this from re-firing on every render,
+    // which would override the user clicking "+ New category".
+    let mut initialized = use_signal(|| false);
     let categories: Vec<CategoryDto> = match &*categories_future.read() {
         Some(Ok(cats)) => {
-            // If we haven't set a real choice yet, pick the first category.
-            if cat_choice() == CategoryChoice::New && !cats.is_empty() {
+            if !initialized() && !cats.is_empty() {
+                initialized.set(true);
                 cat_choice.set(CategoryChoice::Existing(cats[0].id));
             }
             cats.clone()

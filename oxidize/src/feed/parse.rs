@@ -176,23 +176,205 @@ fn parse_entry(entry: &Entry, feed_url: &str) -> Option<ParsedArticle> {
 /// `title` — dropping explicit `width` / `height` attributes so that our CSS
 /// (`max-width: 100%; height: auto`) controls image sizing instead.
 fn sanitize_html(html: &str) -> String {
-    use std::collections::{HashMap, HashSet};
-
-    let img_attrs: HashSet<&str> = ["src", "alt", "title"].into();
-
-    let tag_attrs: HashMap<&str, HashSet<&str>> = [("img", img_attrs)].into();
+    use std::collections::HashSet;
 
     // Strip these tags AND their inner content (not just the tag wrapper).
     // `<svg>` and `<button>` are Substack/newsletter UI chrome that bleeds
     // into the feed HTML (e.g., image-expand buttons rendered as boxes).
     let clean_content: HashSet<&str> = ["svg", "button", "script", "style"].into();
 
-    ammonia::Builder::default()
-        .tag_attributes(tag_attrs)
+    // IMPORTANT: `.tag_attributes(map)` *replaces* the entire per-tag
+    // attribute allow-list, which would wipe out `href` on `<a>` tags and
+    // break all links.  Use the additive `.rm_tag_attributes` instead to
+    // strip only the img sizing attributes we don't want while leaving every
+    // other tag's defaults (especially `a => href`) untouched.
+    let cleaned = ammonia::Builder::default()
+        .rm_tag_attributes("img", &["align", "height", "width"])
         .clean_content_tags(clean_content)
         .link_rel(Some("noopener noreferrer"))
         .clean(html)
-        .to_string()
+        .to_string();
+
+    let cleaned = strip_cta_blocks(&cleaned);
+    strip_trailing_headings(&cleaned)
+}
+
+/// Remove heading tags (`<h1>`–`<h6>`) that appear at the very end of the
+/// content after stripping CTA blocks.  A trailing heading with no following
+/// body text is an artefact of feed truncation — the section it introduces was
+/// cut off — so showing it would be misleading.
+fn strip_trailing_headings(html: &str) -> String {
+    let mut out = html.trim_end().to_string();
+
+    loop {
+        let lower = out.to_lowercase();
+
+        // Find the last closing heading tag.
+        let (close_tag, close_pos) = ["</h1>", "</h2>", "</h3>", "</h4>", "</h5>", "</h6>"]
+            .iter()
+            .filter_map(|tag| lower.rfind(tag).map(|pos| (*tag, pos)))
+            .max_by_key(|(_, pos)| *pos)
+            .unwrap_or(("", 0));
+
+        if close_tag.is_empty() || close_pos + close_tag.len() != out.len() {
+            // No heading tag, or the content continues after the heading.
+            break;
+        }
+
+        // Build the matching open tag, e.g. "</h2>" → "<h2".
+        let open_prefix = format!("<{}", &close_tag[2..close_tag.len() - 1]);
+        let open_pos = match lower[..close_pos].rfind(&open_prefix) {
+            Some(i) => i,
+            None => break,
+        };
+
+        out = out[..open_pos].trim_end().to_string();
+    }
+
+    out
+}
+
+/// Remove `<p>` blocks that are purely call-to-action noise — "Read more",
+/// "Subscribe now", etc. — which add no editorial value.
+///
+/// Two checks are applied to each block:
+/// 1. **Visible-text check** (short blocks only, ≤ 120 chars): if the full
+///    stripped text of the paragraph matches a CTA phrase the block is removed.
+///    This catches plain-text prompts like `<p>Subscribe now</p>`.
+/// 2. **Link-text check**: if any `<a>` inside the block has link text that
+///    matches a CTA phrase the block is removed.  This catches linked prompts
+///    like `<p><a href="…">Read more</a></p>`.
+fn strip_cta_blocks(html: &str) -> String {
+    // Phrases matched against the full visible text of short blocks.
+    const FULL_TEXT_PHRASES: &[&str] = &[
+        "read more",
+        "continue reading",
+        "read the full",
+        "read the post",
+        "read the article",
+        "read this post",
+        "keep reading",
+        "read on",
+        "view the full",
+        "subscribe now",
+        "subscribe today",
+        "subscribe to read",
+        "subscribe to get",
+        "subscribe for",
+        "subscribe",          // matched only when it IS the whole short block
+        "become a subscriber",
+        "become a member",
+        "sign up now",
+        "sign up for",
+        "join our newsletter",
+        "get the newsletter",
+        "this post is for paid",
+        "this post is for subscribers",
+        "upgrade to read",
+    ];
+
+    // Phrases matched against link text only (avoids false positives in prose).
+    const LINK_TEXT_PHRASES: &[&str] = &[
+        "read more",
+        "continue reading",
+        "read the full",
+        "read the post",
+        "read the article",
+        "read this post",
+        "keep reading",
+        "view the full",
+        "subscribe now",
+        "subscribe today",
+        "subscribe to",
+        "subscribe for",
+        "become a subscriber",
+        "become a member",
+        "sign up now",
+        "sign up for",
+        "join our newsletter",
+        "upgrade to read",
+    ];
+
+    /// Strip HTML tags and return only the visible text.
+    fn visible_text(block: &str) -> String {
+        let mut text = String::new();
+        let mut in_tag = false;
+        for ch in block.chars() {
+            match ch {
+                '<' => in_tag = true,
+                '>' => in_tag = false,
+                _ if !in_tag => text.push(ch),
+                _ => {}
+            }
+        }
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    /// Returns true when the `<p>…</p>` block (already lowercased) is a CTA.
+    fn is_cta(block: &str) -> bool {
+        let text = visible_text(block);
+
+        // 1. Full visible-text check for short blocks.
+        if text.len() <= 120 && FULL_TEXT_PHRASES.iter().any(|p| text.contains(p)) {
+            return true;
+        }
+
+        // 2. Link-text check.
+        let mut search = 0;
+        while let Some(a_close) = block[search..].find("</a>") {
+            let a_close = search + a_close;
+            if let Some(tag_end) = block[search..a_close].rfind('>') {
+                let link_text = block[search + tag_end + 1..a_close].trim();
+                if LINK_TEXT_PHRASES.iter().any(|p| link_text.contains(p)) {
+                    return true;
+                }
+            }
+            search = a_close + 4;
+        }
+
+        false
+    }
+
+    let mut out = html.to_string();
+
+    loop {
+        let lower = out.to_lowercase();
+        let mut removed = false;
+        let mut cursor = 0;
+
+        while cursor < lower.len() {
+            let p_start = match lower[cursor..].find("<p") {
+                Some(i) => cursor + i,
+                None => break,
+            };
+            let tag_end = match lower[p_start..].find('>') {
+                Some(i) => p_start + i + 1,
+                None => break,
+            };
+            let p_close = match lower[tag_end..].find("</p>") {
+                Some(i) => tag_end + i,
+                None => break,
+            };
+
+            if is_cta(&lower[p_start..p_close + 4]) {
+                out = format!(
+                    "{}{}",
+                    out[..p_start].trim_end(),
+                    out[p_close + 4..].trim_start()
+                );
+                removed = true;
+                break;
+            }
+
+            cursor = p_close + 4;
+        }
+
+        if !removed {
+            break;
+        }
+    }
+
+    out
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────────────

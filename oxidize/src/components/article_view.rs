@@ -108,12 +108,19 @@ fn ReaderContent(article: ArticleDto, reader_font: ReaderFont) -> Element {
                 "{meta}"
             }
 
-            // Title + pin
+            // Title + actions
             div {
                 style: "display:flex; align-items:flex-start; gap:12px; margin-bottom:20px;",
                 h1 {
                     style: "font-size:28px; font-weight:600; line-height:1.3; color:var(--text-primary); flex:1; font-family:{reader_font.css_value()};",
                     "{article.title}"
+                }
+                a {
+                    href: "{link}",
+                    target: "_blank",
+                    style: "font-size:22px; color:var(--text-muted); flex-shrink:0; margin-top:4px; user-select:none; text-decoration:none; line-height:1;",
+                    title: "Open original article",
+                    i { class: "ph ph-arrow-square-out", style: "font-size:22px;" }
                 }
                 span {
                     style: "font-size:22px; color:{star_color}; cursor:pointer; flex-shrink:0; margin-top:4px; user-select:none;",
@@ -141,17 +148,6 @@ fn ReaderContent(article: ArticleDto, reader_font: ReaderFont) -> Element {
                 div {
                     class: "prose",
                     dangerous_inner_html: "{body}",
-                }
-            }
-
-            // Footer
-            div {
-                style: "margin-top:40px; padding-top:24px; border-top:1px solid var(--border);",
-                a {
-                    href: "{link}",
-                    target: "_blank",
-                    style: "font-size:13px; font-weight:500; color:var(--accent); text-decoration:none;",
-                    "Open original →"
                 }
             }
         }
