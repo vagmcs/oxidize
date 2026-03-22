@@ -118,8 +118,11 @@ fn ReaderContent(article: ArticleDto, reader_font: ReaderFont) -> Element {
     let article_id = article.id;
     let mut pin_hovered = use_signal(|| false);
 
+    let mut link_hovered = use_signal(|| false);
+
     let pin_icon_class = if article.is_pinned { "ph-fill ph-push-pin" } else { "ph ph-push-pin" };
     let pin_color = if article.is_pinned ^ pin_hovered() { "var(--accent)" } else { "var(--text-muted)" };
+    let link_color = if link_hovered() { "var(--accent)" } else { "var(--text-muted)" };
     let star_title = if article.is_pinned { "Unpin article" } else { "Pin article" };
 
     let meta = {
@@ -159,8 +162,10 @@ fn ReaderContent(article: ArticleDto, reader_font: ReaderFont) -> Element {
                 a {
                     href: "{link}",
                     target: "_blank",
-                    style: "font-size:22px; color:var(--text-muted); flex-shrink:0; margin-top:4px; user-select:none; text-decoration:none; line-height:1;",
+                    style: "font-size:22px; color:{link_color}; flex-shrink:0; margin-top:4px; user-select:none; text-decoration:none; line-height:1; transition:color 150ms ease;",
                     title: "Open original article",
+                    onmouseenter: move |_| link_hovered.set(true),
+                    onmouseleave: move |_| link_hovered.set(false),
                     i { class: "ph ph-arrow-square-out", style: "font-size:22px;" }
                 }
                 span {
