@@ -120,16 +120,19 @@ fn parse_entry(entry: &Entry, feed_url: &str) -> Option<ParsedArticle> {
     // ── content ─────────────────────────────────────────────────────────────
     // Priority: `<content:encoded>` / Atom `<content>` (full body)
     //       then `<description>` / Atom `<summary>` (excerpt / snippet).
+    // Content is sanitised before storage so the database always holds clean
+    // HTML — inline styles (spacing overrides) and explicit image dimensions
+    // are stripped; dangerous elements (scripts, iframes) are removed.
     let content = entry
         .content
         .as_ref()
         .and_then(|c| c.body.as_deref())
-        .map(str::to_string)
+        .map(|html| sanitize_html(html))
         .or_else(|| {
             entry
                 .summary
                 .as_ref()
-                .map(|s| s.content.trim().to_string())
+                .map(|s| sanitize_html(s.content.trim()))
                 .filter(|s| !s.is_empty())
         });
 
@@ -160,6 +163,36 @@ fn parse_entry(entry: &Entry, feed_url: &str) -> Option<ParsedArticle> {
         author,
         published_at,
     })
+}
+
+/// Sanitise feed HTML before storage.
+///
+/// `ammonia` defaults already strip:
+/// - all `style` attributes (fixes inline spacing/padding overrides)
+/// - `<script>`, `<iframe>`, and all event-handler attributes
+/// - any tag not on its allow-list
+///
+/// The only customisation here is restricting `<img>` to `src`, `alt`, and
+/// `title` — dropping explicit `width` / `height` attributes so that our CSS
+/// (`max-width: 100%; height: auto`) controls image sizing instead.
+fn sanitize_html(html: &str) -> String {
+    use std::collections::{HashMap, HashSet};
+
+    let img_attrs: HashSet<&str> = ["src", "alt", "title"].into();
+
+    let tag_attrs: HashMap<&str, HashSet<&str>> = [("img", img_attrs)].into();
+
+    // Strip these tags AND their inner content (not just the tag wrapper).
+    // `<svg>` and `<button>` are Substack/newsletter UI chrome that bleeds
+    // into the feed HTML (e.g., image-expand buttons rendered as boxes).
+    let clean_content: HashSet<&str> = ["svg", "button", "script", "style"].into();
+
+    ammonia::Builder::default()
+        .tag_attributes(tag_attrs)
+        .clean_content_tags(clean_content)
+        .link_rel(Some("noopener noreferrer"))
+        .clean(html)
+        .to_string()
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────────────

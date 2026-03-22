@@ -350,8 +350,14 @@ input:focus {
     margin-bottom: 0.5em;
 }
 
+.prose svg,
+.prose button {
+    display: none;
+}
+
 .prose img {
     max-width: 100%;
+    height: auto;
     border-radius: 6px;
     display: block;
     margin: 0 auto;

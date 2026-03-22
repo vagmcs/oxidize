@@ -19,6 +19,9 @@ serde = { version = "1", features = ["derive"] }
 # Async runtime
 tokio = { version = "1", features = ["full"] }
 
+# HTML sanitisation — strips inline styles, scripts, and unsafe attributes
+ammonia = "4"
+
 # Axum (server-functions extract from the axum request context)
 axum = "0.8"
 
