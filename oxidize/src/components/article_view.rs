@@ -3,7 +3,8 @@
 use dioxus::prelude::*;
 
 use crate::components::settings_modal::ReaderFont;
-use crate::server_fns::{ArticleDto, get_article};
+use crate::pages::home::FeedsRefresh;
+use crate::server_fns::{ArticleDto, get_article, toggle_article_pinned};
 
 /// Convert a string to uppercase following Greek typographic conventions:
 /// accented and diaeresis-marked characters lose their diacritics when
@@ -44,8 +45,11 @@ fn to_display_uppercase(s: &str) -> String {
 
 #[component]
 pub fn ReaderPane(selected_article_id: Signal<Option<i64>>, reader_font: ReaderFont) -> Element {
+    let feeds_refresh = use_context::<FeedsRefresh>();
+
     let article_future = use_resource(move || async move {
-        match selected_article_id() {  // reading the signal — tracked reactively
+        let _ = feeds_refresh();
+        match selected_article_id() {
             Some(id) => get_article(id).await,
             None => Ok(None),
         }
@@ -70,7 +74,7 @@ pub fn ReaderPane(selected_article_id: Signal<Option<i64>>, reader_font: ReaderF
                 // No article selected yet
                 None | Some(Ok(None)) => rsx! { ReaderEmpty {} },
                 Some(Ok(Some(article))) => rsx! {
-                    ReaderContent { article: article.clone(), reader_font }
+                    ReaderContent { key: "{article.id}", article: article.clone(), reader_font }
                 },
                 Some(Err(e)) => rsx! {
                     div {
@@ -110,21 +114,13 @@ fn ReaderEmpty() -> Element {
 
 #[component]
 fn ReaderContent(article: ArticleDto, reader_font: ReaderFont) -> Element {
-    let pin_icon_class = if article.is_pinned {
-        "ph ph-push-pin-fill"
-    } else {
-        "ph ph-push-pin"
-    };
-    let star_color = if article.is_pinned {
-        "var(--accent)"
-    } else {
-        "var(--text-muted)"
-    };
-    let star_title = if article.is_pinned {
-        "Unpin article"
-    } else {
-        "Pin article"
-    };
+    let mut feeds_refresh = use_context::<FeedsRefresh>();
+    let article_id = article.id;
+    let mut pin_hovered = use_signal(|| false);
+
+    let pin_icon_class = if article.is_pinned { "ph-fill ph-push-pin" } else { "ph ph-push-pin" };
+    let pin_color = if article.is_pinned ^ pin_hovered() { "var(--accent)" } else { "var(--text-muted)" };
+    let star_title = if article.is_pinned { "Unpin article" } else { "Pin article" };
 
     let meta = {
         let mut parts = vec![article.feed_title.clone()];
@@ -168,8 +164,17 @@ fn ReaderContent(article: ArticleDto, reader_font: ReaderFont) -> Element {
                     i { class: "ph ph-arrow-square-out", style: "font-size:22px;" }
                 }
                 span {
-                    style: "font-size:22px; color:{star_color}; cursor:pointer; flex-shrink:0; margin-top:4px; user-select:none;",
+                    style: "font-size:22px; color:{pin_color}; cursor:pointer; flex-shrink:0; margin-top:4px; user-select:none; line-height:1; transition:color 150ms ease;",
                     title: "{star_title}",
+                    onmouseenter: move |_| pin_hovered.set(true),
+                    onmouseleave: move |_| pin_hovered.set(false),
+                    onclick: move |_| {
+                        spawn(async move {
+                            if toggle_article_pinned(article_id).await.is_ok() {
+                                feeds_refresh += 1;
+                            }
+                        });
+                    },
                     i { class: "{pin_icon_class}", style: "font-size:22px;" }
                 }
             }

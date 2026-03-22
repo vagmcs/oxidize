@@ -487,6 +487,7 @@ input:focus {
     background: var(--code-bg);
 }
 
+
 /* ── Font option buttons (Settings modal) ───────────────────── */
 .font-option {
     display: flex;

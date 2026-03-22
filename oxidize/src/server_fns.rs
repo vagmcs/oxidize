@@ -638,3 +638,36 @@ pub async fn list_articles(selection: String) -> Result<Vec<ArticleDto>, ServerF
 
     Ok(rows.into_iter().map(row_to_dto).collect())
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// toggle_article_pinned
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Toggle the `is_pinned` flag on an article. Returns the new pinned state.
+#[server]
+pub async fn toggle_article_pinned(id: i64) -> Result<bool, ServerFnError> {
+    use axum::Extension;
+    use dioxus_fullstack_core::FullstackContext;
+
+    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
+        .await
+        .map(|ext| ext.0)
+        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+
+    let current: i64 = sqlx::query_scalar("SELECT is_pinned FROM articles WHERE id = ?")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))?;
+
+    let new_value = if current == 0 { 1i64 } else { 0i64 };
+
+    sqlx::query("UPDATE articles SET is_pinned = ? WHERE id = ?")
+        .bind(new_value)
+        .bind(id)
+        .execute(&pool)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))?;
+
+    Ok(new_value != 0)
+}

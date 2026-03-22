@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 
 use crate::pages::home::{FeedsRefresh, Selection};
-use crate::server_fns::{ArticleDto, CategoryDto, list_articles, list_categories};
+use crate::server_fns::{ArticleDto, CategoryDto, list_articles, list_categories, toggle_article_pinned};
 
 fn selection_key(s: &Selection) -> String {
     match s {
@@ -133,6 +133,8 @@ fn ArticleCard(
     on_select: EventHandler<i64>,
 ) -> Element {
     let article_id = article.id;
+    let mut feeds_refresh = use_context::<FeedsRefresh>();
+    let mut pin_hovered = use_signal(|| false);
     let card_bg = if is_active {
         "rgba(217,119,6,0.08)"
     } else {
@@ -172,8 +174,25 @@ fn ArticleCard(
                             style: "font-size:11px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;",
                             "{article.feed_title} · {article.age}"
                         }
-                        if article.is_pinned {
-                            i { class: "ph ph-push-pin-fill", style: "font-size:13px; color:var(--accent); flex-shrink:0;" }
+                        {
+                            let pin_icon = if article.is_pinned { "ph-fill ph-push-pin" } else { "ph ph-push-pin" };
+                            let pin_color = if article.is_pinned ^ pin_hovered() { "var(--accent)" } else { "var(--text-muted)" };
+                            rsx! {
+                                i {
+                                    class: "{pin_icon}",
+                                    style: "font-size:13px; color:{pin_color}; flex-shrink:0; transition:color 150ms ease; cursor:pointer;",
+                                    onmouseenter: move |_| pin_hovered.set(true),
+                                    onmouseleave: move |_| pin_hovered.set(false),
+                                    onclick: move |e| {
+                                        e.stop_propagation();
+                                        spawn(async move {
+                                            if toggle_article_pinned(article_id).await.is_ok() {
+                                                feeds_refresh += 1;
+                                            }
+                                        });
+                                    },
+                                }
+                            }
                         }
                     }
                 }
