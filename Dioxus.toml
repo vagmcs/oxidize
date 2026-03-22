@@ -3,7 +3,7 @@
 out_dir = "dist"
 
 # resource (static) file folder
-asset_dir = "ui/assets"
+asset_dir = "oxidize/assets"
 
 [web.wasm_opt]
 # The level wasm-opt should target. z is the smallest. 4 is the fastest.
@@ -16,7 +16,7 @@ title = "Oxidize — RSS Reader"
 [web.watcher]
 index_on_404 = true
 
-watch_path = ["ui/src", "ui/assets"]
+watch_path = ["oxidize/src", "oxidize/assets"]
 
 [bundle]
 # Bundle identifier
@@ -29,7 +29,7 @@ publisher = "oxidize"
 icon = []
 
 # Bundle resources
-resources = ["ui/assets/*"]
+resources = ["oxidize/assets/*"]
 
 # Bundle copyright
 copyright = ""
