@@ -2,8 +2,17 @@
 
 use dioxus::prelude::*;
 
-use crate::mock::{Article, mock_articles, mock_categories, mock_feeds};
-use crate::pages::home::Selection;
+use crate::pages::home::{FeedsRefresh, Selection};
+use crate::server_fns::{ArticleDto, CategoryDto, list_articles, list_categories};
+
+fn selection_key(s: &Selection) -> String {
+    match s {
+        Selection::All => "all".to_string(),
+        Selection::Starred => "starred".to_string(),
+        Selection::Feed(id) => format!("feed:{id}"),
+        Selection::Category(id) => format!("category:{id}"),
+    }
+}
 
 // ─────────────────────────────────────────────────────────────
 // ArticleList
@@ -12,43 +21,53 @@ use crate::pages::home::Selection;
 #[component]
 pub fn ArticleList(
     width: f64,
-    selection: Selection,
-    selected_article_id: Option<u32>,
-    on_select_article: EventHandler<u32>,
+    // Accepts the Signal directly so use_resource can track it reactively.
+    // Passing the resolved value (Selection) would capture a stale key in the
+    // closure and never re-run when the selection changes.
+    selection: Signal<Selection>,
+    selected_article_id: Option<i64>,
+    on_select_article: EventHandler<i64>,
 ) -> Element {
-    let articles = mock_articles();
-    let feeds = mock_feeds();
-    let categories = mock_categories();
+    // Subscribe to the global refresh counter so we re-fetch whenever a feed
+    // is added — same mechanism used by the sidebar.
+    let feeds_refresh = use_context::<FeedsRefresh>();
 
-    // Filter articles according to the current selection
-    let visible: Vec<Article> = articles
-        .into_iter()
-        .filter(|a| match &selection {
-            Selection::All => true,
-            Selection::Starred => a.is_pinned,
-            Selection::Category(cat_id) => feeds
-                .iter()
-                .find(|f| f.id == a.feed_id)
-                .map(|f| f.category_id == *cat_id)
-                .unwrap_or(false),
-            Selection::Feed(feed_id) => a.feed_id == *feed_id,
-        })
-        .collect();
+    let articles_future = use_resource(move || {
+        let _ = feeds_refresh(); // re-run on feed changes
+        let key = selection_key(&selection()); // reading the signal — reactive
+        async move { list_articles(key).await }
+    });
 
-    // Derive a human-readable header title
-    let header_title: &str = match &selection {
-        Selection::All => "All Feeds",
-        Selection::Starred => "Pinned",
+    // Only needed for the Category header title; reuse the same refresh signal.
+    let categories_future = use_resource(move || {
+        let _ = feeds_refresh();
+        list_categories()
+    });
+
+    let categories: Vec<CategoryDto> = match &*categories_future.read() {
+        Some(Ok(cats)) => cats.clone(),
+        _ => vec![],
+    };
+    let articles: Vec<ArticleDto> = match &*articles_future.read() {
+        Some(Ok(arts)) => arts.clone(),
+        _ => vec![],
+    };
+
+    // Derive a human-readable header title.
+    // For Feed selections, derive the name from the first loaded article's
+    // feed_title to avoid an extra network call.
+    let header_title: String = match &selection() {
+        Selection::All => "All Feeds".to_string(),
+        Selection::Starred => "Pinned".to_string(),
         Selection::Category(cat_id) => categories
             .iter()
             .find(|c| c.id == *cat_id)
-            .map(|c| c.name)
-            .unwrap_or("Category"),
-        Selection::Feed(feed_id) => feeds
-            .iter()
-            .find(|f| f.id == *feed_id)
-            .map(|f| f.title)
-            .unwrap_or("Feed"),
+            .map(|c| c.name.clone())
+            .unwrap_or_else(|| "Category".to_string()),
+        Selection::Feed(_) => articles
+            .first()
+            .map(|a| a.feed_title.clone())
+            .unwrap_or_else(|| "Feed".to_string()),
     };
 
     rsx! {
@@ -65,21 +84,37 @@ pub fn ArticleList(
             }
 
             div { style: "flex:1;",
-                if visible.is_empty() {
-                    div {
-                        style: "padding:48px 16px; text-align:center; color:var(--text-muted); font-size:13px;",
-                        "No articles"
-                    }
-                }
+                match &*articles_future.read() {
+                    None => rsx! {
+                        div {
+                            style: "padding:48px 16px; text-align:center; color:var(--text-muted); font-size:13px;",
+                            "Loading…"
+                        }
+                    },
+                    Some(Err(e)) => rsx! {
+                        div {
+                            style: "padding:48px 16px; text-align:center; color:#ef4444; font-size:13px;",
+                            "Error: {e}"
+                        }
+                    },
+                    Some(Ok(_)) => rsx! {
+                        if articles.is_empty() {
+                            div {
+                                style: "padding:48px 16px; text-align:center; color:var(--text-muted); font-size:13px;",
+                                "No articles"
+                            }
+                        }
 
-                for (i, article) in visible.iter().enumerate() {
-                    ArticleCard {
-                        key: "{article.id}",
-                        article: article.clone(),
-                        is_active: selected_article_id == Some(article.id),
-                        show_divider: i < visible.len() - 1,
-                        on_select: move |id: u32| on_select_article.call(id),
-                    }
+                        for (i, article) in articles.iter().enumerate() {
+                            ArticleCard {
+                                key: "{article.id}",
+                                article: article.clone(),
+                                is_active: selected_article_id == Some(article.id),
+                                show_divider: i < articles.len() - 1,
+                                on_select: move |id: i64| on_select_article.call(id),
+                            }
+                        }
+                    },
                 }
             }
         }
@@ -92,10 +127,10 @@ pub fn ArticleList(
 
 #[component]
 fn ArticleCard(
-    article: Article,
+    article: ArticleDto,
     is_active: bool,
     show_divider: bool,
-    on_select: EventHandler<u32>,
+    on_select: EventHandler<i64>,
 ) -> Element {
     let article_id = article.id;
     let card_bg = if is_active {
@@ -135,7 +170,7 @@ fn ArticleCard(
                         style: "display:flex; align-items:center; justify-content:space-between; gap:8px;",
                         span {
                             style: "font-size:11px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;",
-                            "{article.feed_name} · {article.age}"
+                            "{article.feed_title} · {article.age}"
                         }
                         if article.is_pinned {
                             i { class: "ph ph-push-pin-fill", style: "font-size:13px; color:var(--accent); flex-shrink:0;" }

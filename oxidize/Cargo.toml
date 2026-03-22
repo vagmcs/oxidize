@@ -11,14 +11,27 @@ path = "src/main.rs"
 # Dioxus fullstack — compiled for both native (server) and WASM (browser)
 dioxus = { version = "0.7", features = ["fullstack"] }
 
+# Serialisation — required for server function argument/return types
+serde = { version = "1", features = ["derive"] }
+
 # ── Server-only dependencies (not compiled for WASM) ──────────────────────────
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-
 # Async runtime
 tokio = { version = "1", features = ["full"] }
 
+# Axum (server-functions extract from the axum request context)
+axum = "0.8"
+
+# Dioxus fullstack core (FullstackContext::extract used in server functions)
+dioxus-fullstack-core = "0.7"
+
 # HTTP client for fetching feeds
-reqwest = { version = "0.12", default-features = false, features = ["brotli", "deflate", "gzip", "rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = [
+  "brotli",
+  "deflate",
+  "gzip",
+  "rustls-tls"
+] }
 
 # RSS/Atom feed parsing
 feed-rs = "2"
@@ -27,14 +40,25 @@ feed-rs = "2"
 scraper = "0.23"
 
 # SQLite database
-sqlx = { version = "0.8", features = ["macros", "migrate", "runtime-tokio", "sqlite"] }
+sqlx = { version = "0.8", features = [
+  "macros",
+  "migrate",
+  "runtime-tokio",
+  "sqlite"
+] }
 
 # Error handling
+anyhow = "1"
 thiserror = "2"
 
+env_logger = "0.11"
 # Logging
 log = "0.4"
-env_logger = "0.11"
 
 # URL handling
 url = "2"
+
+[features]
+default = []
+server = ["dioxus/server"]
+web = ["dioxus/web"]

@@ -26,9 +26,21 @@ use crate::components::sidebar::Sidebar;
 pub enum Selection {
     All,
     Starred,
-    Category(u32),
-    Feed(u32),
+    Category(i64),
+    Feed(i64),
 }
+
+// ─────────────────────────────────────────────────────────────
+// FeedsRefresh
+//
+// A simple counter stored in context.  Any component that adds,
+// removes, or renames a feed/category increments this value,
+// which causes the sidebar (and any other subscriber) to re-fetch
+// the current list from the server.
+// ─────────────────────────────────────────────────────────────
+
+/// Increment this signal to trigger a sidebar refresh.
+pub type FeedsRefresh = Signal<u32>;
 
 // ─────────────────────────────────────────────────────────────
 // App
@@ -37,8 +49,10 @@ pub enum Selection {
 #[component]
 pub fn App() -> Element {
     let mut selection: Signal<Selection> = use_signal(|| Selection::Starred);
-    let mut selected_article_id: Signal<Option<u32>> = use_signal(|| None);
+    let mut selected_article_id: Signal<Option<i64>> = use_signal(|| None);
     let mut show_add_feed_modal: Signal<bool> = use_signal(|| false);
+    // Shared refresh counter — increment to make the sidebar re-fetch feeds.
+    let mut feeds_refresh: FeedsRefresh = use_context_provider(|| Signal::new(0u32));
     // Theme: None = follow OS, Some(true) = force dark, Some(false) = force light
     let mut theme: Signal<Option<bool>> = use_signal(|| None);
 
@@ -113,9 +127,9 @@ pub fn App() -> Element {
 
             ArticleList {
                 width: list_width(),
-                selection: selection(),
+                selection,
                 selected_article_id: selected_article_id(),
-                on_select_article: move |id: u32| selected_article_id.set(Some(id)),
+                on_select_article: move |id: i64| selected_article_id.set(Some(id)),
             }
 
             // Handle between article list and reader
@@ -129,7 +143,7 @@ pub fn App() -> Element {
             }
 
             ReaderPane {
-                selected_article_id: selected_article_id(),
+                selected_article_id,
                 reader_font: reader_font(),
             }
 
@@ -162,6 +176,11 @@ pub fn App() -> Element {
         if show_add_feed_modal() {
             AddFeedModal {
                 on_close: move |_: ()| show_add_feed_modal.set(false),
+                on_feed_added: move |_: ()| {
+                    show_add_feed_modal.set(false);
+                    // Bump the refresh counter so the sidebar reloads.
+                    feeds_refresh += 1;
+                },
             }
         }
         if show_settings_modal() {

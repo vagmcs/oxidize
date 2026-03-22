@@ -2,8 +2,8 @@
 
 use dioxus::prelude::*;
 
-use crate::mock::{Feed, mock_categories, mock_feeds};
-use crate::pages::home::Selection;
+use crate::pages::home::{FeedsRefresh, Selection};
+use crate::server_fns::{CategoryDto, FeedDto, list_categories, list_feeds};
 
 // ─────────────────────────────────────────────────────────────
 // Style helpers
@@ -39,10 +39,31 @@ pub fn Sidebar(
     on_toggle_theme: EventHandler<()>,
     on_open_settings: EventHandler<()>,
 ) -> Element {
-    let categories = mock_categories();
-    let feeds = mock_feeds();
+    // Subscribe to the global refresh counter so we re-fetch whenever a feed
+    // is added or removed.
+    let feeds_refresh = use_context::<FeedsRefresh>();
+
+    // Re-run these resources whenever feeds_refresh changes.
+    let categories_future = use_resource(move || {
+        let _ = feeds_refresh();
+        list_categories()
+    });
+    let feeds_future = use_resource(move || {
+        let _ = feeds_refresh();
+        list_feeds()
+    });
+
+    let categories: Vec<CategoryDto> = match &*categories_future.read() {
+        Some(Ok(cats)) => cats.clone(),
+        _ => vec![],
+    };
+    let feeds: Vec<FeedDto> = match &*feeds_future.read() {
+        Some(Ok(fs)) => fs.clone(),
+        _ => vec![],
+    };
+
     let is_pinned_active = selection == Selection::Starred;
-    let collapsed: Signal<Vec<u32>> = use_signal(Vec::new);
+    let collapsed: Signal<Vec<i64>> = use_signal(Vec::new);
     let theme_icon_class = if is_dark { "ph ph-sun" } else { "ph ph-moon" };
     let theme_title = if is_dark {
         "Switch to light mode"
@@ -92,17 +113,34 @@ pub fn Sidebar(
 
                 div { style: "height:1px; background:var(--border); margin:8px 16px;" }
 
-                // Categories
-                for cat in categories.iter() {
-                    SidebarCategory {
-                        key: "{cat.id}",
-                        cat_id: cat.id,
-                        cat_name: cat.name,
-                        feeds: feeds.clone(),
-                        selection: selection.clone(),
-                        collapsed,
-                        on_select,
-                    }
+                // Loading / error state for categories
+                match &*categories_future.read() {
+                    None => rsx! {
+                        div {
+                            style: "padding:12px 16px; font-size:12px; color:var(--text-muted);",
+                            "Loading…"
+                        }
+                    },
+                    Some(Err(e)) => rsx! {
+                        div {
+                            style: "padding:12px 16px; font-size:12px; color:#ef4444;",
+                            "Error: {e}"
+                        }
+                    },
+                    Some(Ok(_)) => rsx! {
+                        // Categories
+                        for cat in categories.iter() {
+                            SidebarCategory {
+                                key: "{cat.id}",
+                                cat_id: cat.id,
+                                cat_name: cat.name.clone(),
+                                feeds: feeds.clone(),
+                                selection: selection.clone(),
+                                collapsed,
+                                on_select,
+                            }
+                        }
+                    },
                 }
             }
 
@@ -124,14 +162,14 @@ pub fn Sidebar(
 
 #[component]
 fn SidebarCategory(
-    cat_id: u32,
-    cat_name: &'static str,
-    feeds: Vec<Feed>,
+    cat_id: i64,
+    cat_name: String,
+    feeds: Vec<FeedDto>,
     selection: Selection,
-    collapsed: Signal<Vec<u32>>,
+    collapsed: Signal<Vec<i64>>,
     on_select: EventHandler<Selection>,
 ) -> Element {
-    let cat_feeds: Vec<Feed> = feeds
+    let cat_feeds: Vec<FeedDto> = feeds
         .into_iter()
         .filter(|f| f.category_id == cat_id)
         .collect();
@@ -194,7 +232,11 @@ fn SidebarCategory(
 // ─────────────────────────────────────────────────────────────
 
 #[component]
-fn SidebarFeedRow(feed: Feed, selection: Selection, on_select: EventHandler<Selection>) -> Element {
+fn SidebarFeedRow(
+    feed: FeedDto,
+    selection: Selection,
+    on_select: EventHandler<Selection>,
+) -> Element {
     let feed_id = feed.id;
     let is_active = selection == Selection::Feed(feed_id);
 
@@ -207,30 +249,6 @@ fn SidebarFeedRow(feed: Feed, selection: Selection, on_select: EventHandler<Sele
                 style: "font-size:13px; color:{nav_color(is_active)}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;",
                 "{feed.title}"
             }
-            if feed.unread > 0 {
-                UnreadBadge { count: feed.unread, active: is_active }
-            }
-        }
-    }
-}
-
-// ─────────────────────────────────────────────────────────────
-// UnreadBadge
-// ─────────────────────────────────────────────────────────────
-
-#[component]
-fn UnreadBadge(count: u32, active: bool) -> Element {
-    let bg = if active {
-        "var(--accent)"
-    } else {
-        "rgba(217,119,6,0.15)"
-    };
-    let color = if active { "#ffffff" } else { "var(--accent)" };
-
-    rsx! {
-        span {
-            style: "font-size:10px; font-weight:600; padding:1px 6px; border-radius:10px; background:{bg}; color:{color}; min-width:18px; text-align:center; flex-shrink:0;",
-            "{count}"
         }
     }
 }

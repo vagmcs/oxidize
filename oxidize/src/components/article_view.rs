@@ -3,25 +3,37 @@
 use dioxus::prelude::*;
 
 use crate::components::settings_modal::ReaderFont;
-use crate::mock::{Article, mock_articles};
+use crate::server_fns::{ArticleDto, get_article};
 
 // ─────────────────────────────────────────────────────────────
 // ReaderPane
 // ─────────────────────────────────────────────────────────────
 
 #[component]
-pub fn ReaderPane(selected_article_id: Option<u32>, reader_font: ReaderFont) -> Element {
-    let articles = mock_articles();
-    let article = selected_article_id.and_then(|id| articles.into_iter().find(|a| a.id == id));
+pub fn ReaderPane(selected_article_id: Signal<Option<i64>>, reader_font: ReaderFont) -> Element {
+    let article_future = use_resource(move || async move {
+        match selected_article_id() {  // reading the signal — tracked reactively
+            Some(id) => get_article(id).await,
+            None => Ok(None),
+        }
+    });
 
     rsx! {
         div {
             style: "flex:1; height:100vh; overflow-y:auto; background:var(--bg);",
 
-            if let Some(a) = article {
-                ReaderContent { article: a, reader_font }
-            } else {
-                ReaderEmpty {}
+            match &*article_future.read() {
+                // No article selected yet
+                None | Some(Ok(None)) => rsx! { ReaderEmpty {} },
+                Some(Ok(Some(article))) => rsx! {
+                    ReaderContent { article: article.clone(), reader_font }
+                },
+                Some(Err(e)) => rsx! {
+                    div {
+                        style: "display:flex; align-items:center; justify-content:center; height:100%; font-size:13px; color:#ef4444;",
+                        "Error loading article: {e}"
+                    }
+                },
             }
         }
     }
@@ -53,7 +65,7 @@ fn ReaderEmpty() -> Element {
 // ─────────────────────────────────────────────────────────────
 
 #[component]
-fn ReaderContent(article: Article, reader_font: ReaderFont) -> Element {
+fn ReaderContent(article: ArticleDto, reader_font: ReaderFont) -> Element {
     let pin_icon_class = if article.is_pinned {
         "ph ph-push-pin-fill"
     } else {
@@ -69,7 +81,22 @@ fn ReaderContent(article: Article, reader_font: ReaderFont) -> Element {
     } else {
         "Pin article"
     };
-    let body = article.body;
+
+    let meta = {
+        let mut parts = vec![article.feed_title.clone()];
+        if let Some(ref author) = article.author {
+            if !author.is_empty() {
+                parts.push(author.clone());
+            }
+        }
+        if let Some(ref date) = article.published_at {
+            parts.push(date[..10].to_string()); // YYYY-MM-DD
+        }
+        parts.join("  ·  ")
+    };
+
+    let body = article.content.unwrap_or_default();
+    let link = article.link.clone();
 
     rsx! {
         div {
@@ -78,10 +105,10 @@ fn ReaderContent(article: Article, reader_font: ReaderFont) -> Element {
             // Feed · author · date
             div {
                 style: "font-size:11px; font-weight:600; letter-spacing:0.07em; text-transform:uppercase; color:var(--text-muted); margin-bottom:12px;",
-                "{article.feed_name}  ·  {article.author}  ·  {article.published}"
+                "{meta}"
             }
 
-            // Title + star
+            // Title + pin
             div {
                 style: "display:flex; align-items:flex-start; gap:12px; margin-bottom:20px;",
                 h1 {
@@ -99,16 +126,30 @@ fn ReaderContent(article: Article, reader_font: ReaderFont) -> Element {
             hr { style: "border:none; border-top:1px solid var(--border); margin-bottom:28px;" }
 
             // Prose body
-            div {
-                class: "prose",
-                dangerous_inner_html: "{body}",
+            if body.is_empty() {
+                div {
+                    style: "color:var(--text-muted); font-size:14px;",
+                    "No content available. "
+                    a {
+                        href: "{link}",
+                        target: "_blank",
+                        style: "color:var(--accent); text-decoration:none;",
+                        "Read on the original site →"
+                    }
+                }
+            } else {
+                div {
+                    class: "prose",
+                    dangerous_inner_html: "{body}",
+                }
             }
 
             // Footer
             div {
                 style: "margin-top:40px; padding-top:24px; border-top:1px solid var(--border);",
                 a {
-                    href: "#",
+                    href: "{link}",
+                    target: "_blank",
                     style: "font-size:13px; font-weight:500; color:var(--accent); text-decoration:none;",
                     "Open original →"
                 }

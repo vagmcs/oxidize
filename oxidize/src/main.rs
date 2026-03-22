@@ -1,8 +1,8 @@
 #![allow(non_snake_case)]
 
 mod components;
-mod mock;
 mod pages;
+mod server_fns;
 
 // Server-only modules — excluded from the WASM build because their
 // dependencies (tokio, sqlx, reqwest, etc.) do not compile for wasm32.
@@ -21,8 +21,8 @@ use pages::home::App;
 //
 //   1. Native target (feature = "server")
 //      Runs as the HTTP server (axum under the hood).
-//      Opens the SQLite database, runs migrations, injects the pool into the
-//      server context, then hands control to Dioxus via LaunchBuilder::server().
+//      Opens the SQLite database, runs migrations, injects the pool as an
+//      Axum Extension, then serves via `dioxus::serve`.
 //
 //   2. WASM target (feature = "web")
 //      Runs in the browser. Tokio and SQLx are not available.
@@ -32,54 +32,66 @@ use pages::home::App;
 // cfg guards below are mutually exclusive at build time.
 
 // ── Server-side entry point ───────────────────────────────────────────────────
+//
+// `dioxus::serve` is a plain synchronous function that creates exactly one
+// Tokio runtime internally via `serve_router`. The async closure we pass runs
+// inside that single runtime, so the SqlitePool is created in — and stays
+// tied to — the correct runtime for its entire lifetime.
+//
+// The pool is injected into the Axum router as an Extension layer so that
+// every #[server] function can extract it with
+// `FullstackContext::extract::<Extension<SqlitePool>>()`.
 
 #[cfg(feature = "server")]
-#[tokio::main]
-async fn main() {
+fn main() {
     use std::env;
 
     // ── Logging ───────────────────────────────────────────────────────────────
-    // Respect RUST_LOG; fall back to info-level for our crate, warn for deps.
+    // Set RUST_LOG before env_logger initialises so our default takes effect.
     if env::var("RUST_LOG").is_err() {
-        // SAFETY: single-threaded before tokio spawns workers.
+        // SAFETY: single-threaded; no workers have been spawned yet.
         unsafe {
             env::set_var("RUST_LOG", "oxidize=info,warn");
         }
     }
     env_logger::init();
 
-    // ── Database ──────────────────────────────────────────────────────────────
-    // OXIDIZE_DB_PATH overrides the default database file location.
+    // ── Database path ─────────────────────────────────────────────────────────
     let db_path = env::var("OXIDIZE_DB_PATH").unwrap_or_else(|_| "oxidize.db".to_string());
 
-    log::info!("Opening database at '{db_path}'");
-
-    let db = match db::Db::open(&db_path).await {
-        Ok(db) => {
-            log::info!("Database ready");
-            db
-        }
-        Err(e) => {
-            log::error!("Failed to open database: {e}");
-            std::process::exit(1);
-        }
-    };
-
-    log::info!("Starting Oxidize server");
-
     // ── Launch ────────────────────────────────────────────────────────────────
-    // LaunchBuilder::server() starts the axum HTTP server that:
-    //   • Serves the compiled WASM bundle and static assets.
-    //   • Handles #[server] function calls as JSON-over-HTTP POST requests.
-    //   • Does server-side rendering for the initial page load.
-    //
-    // The database pool is injected into the server context so that every
-    // #[server] handler can retrieve it with `server_context().extract::<...>()`.
-    let pool = db.pool.clone();
+    // `dioxus::serve` calls the closure every time the router needs to be
+    // (re-)built (once on startup, again on each hot-reload patch). The closure
+    // returns an Axum `Router` with our pool already attached.
+    dioxus::serve(move || {
+        let db_path = db_path.clone();
+        async move {
+            log::info!("Opening database at '{db_path}'");
 
-    dioxus::LaunchBuilder::server()
-        .with_context(pool)
-        .launch(App);
+            let pool = match db::Db::open(&db_path).await {
+                Ok(db) => {
+                    log::info!("Database ready");
+                    db.pool
+                }
+                Err(e) => {
+                    log::error!("Failed to open database: {e}");
+                    return Err(anyhow::anyhow!("Failed to open database: {e}"));
+                }
+            };
+
+            log::info!("Starting Oxidize server");
+
+            use dioxus::prelude::{DioxusRouterExt, ServeConfig};
+
+            let router = axum::Router::new()
+                .serve_dioxus_application(ServeConfig::new(), App)
+                // Expose the pool as an Axum Extension so #[server] fns can
+                // extract it with `Extension<SqlitePool>`.
+                .layer(axum::Extension(pool));
+
+            Ok(router)
+        }
+    });
 }
 
 // ── WASM / browser entry point ────────────────────────────────────────────────
