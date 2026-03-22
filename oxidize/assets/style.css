@@ -477,6 +477,18 @@ input:focus {
     text-align: left;
 }
 
+/* KaTeX math rendering */
+.prose .katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+    margin: 1.5em 0;
+    padding: 0.25em 0;
+}
+
+.prose .katex {
+    font-size: 1.1em;
+}
+
 .prose tr:nth-child(even) td {
     background: var(--code-bg);
 }

@@ -142,6 +142,26 @@ fn ReaderContent(article: ArticleDto, reader_font: ReaderFont) -> Element {
     let body = article.content.unwrap_or_default();
     let link = article.link.clone();
 
+    use_effect(move || {
+        spawn(async move {
+            let _ = document::eval(r#"
+                (function() {
+                    var el = document.querySelector('.prose');
+                    if (el && window.renderMathInElement) {
+                        renderMathInElement(el, {
+                            delimiters: [
+                                { left: '$$',  right: '$$',  display: true  },
+                                { left: '\\[', right: '\\]', display: true  },
+                                { left: '\\(', right: '\\)', display: false }
+                            ],
+                            throwOnError: false
+                        });
+                    }
+                })();
+            "#).await;
+        });
+    });
+
     rsx! {
         div {
             style: "padding:48px 32px; max-width:calc(72ch + 64px); margin:0 auto;",

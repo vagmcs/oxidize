@@ -96,7 +96,10 @@ pub fn App() -> Element {
 
     rsx! {
         document::Link { rel: "stylesheet", href: asset!("/assets/style.css") }
+        document::Link { rel: "stylesheet", href: "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" }
         document::Script { src: "https://unpkg.com/@phosphor-icons/web@2.1.1/src/index.js" }
+        document::Script { src: "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" }
+        document::Script { src: "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" }
         document::Script { src: asset!("/assets/prose-links.js") }
 
         div {
