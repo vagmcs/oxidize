@@ -189,6 +189,7 @@ pub async fn list_feeds() -> Result<Vec<FeedDto>, ServerFnError> {
 #[server]
 pub async fn add_feed(
     url: String,
+    title: Option<String>,
     category_id: Option<i64>,
     new_category_name: Option<String>,
 ) -> Result<AddFeedResult, ServerFnError> {
@@ -217,7 +218,7 @@ pub async fn add_feed(
     };
 
     // Run the full discover → fetch → parse → persist pipeline.
-    let feed = db_add_feed(&pool, &url, resolved_category_id)
+    let feed = db_add_feed(&pool, &url, resolved_category_id, title.as_deref())
         .await
         .map_err(|e| ServerFnError::new(e.to_string()))?;
 

@@ -38,6 +38,7 @@ enum ModalState {
 pub fn AddFeedModal(on_close: EventHandler<()>, on_feed_added: EventHandler<()>) -> Element {
     // ── Form state ────────────────────────────────────────────
     let mut url_value: Signal<String> = use_signal(String::new);
+    let mut title_value: Signal<String> = use_signal(String::new);
     let mut cat_choice: Signal<CategoryChoice> = use_signal(|| CategoryChoice::New);
     let mut new_cat_name: Signal<String> = use_signal(String::new);
     let mut modal_state: Signal<ModalState> = use_signal(|| ModalState::Idle);
@@ -93,8 +94,13 @@ pub fn AddFeedModal(on_close: EventHandler<()>, on_feed_added: EventHandler<()>)
 
         modal_state.set(ModalState::Loading);
 
+        let title = {
+            let t = title_value().trim().to_string();
+            if t.is_empty() { None } else { Some(t) }
+        };
+
         spawn(async move {
-            let result = add_feed(url, category_id, new_cat).await;
+            let result = add_feed(url, title, category_id, new_cat).await;
             match result {
                 Ok(res) => {
                     modal_state.set(ModalState::Success {
@@ -170,26 +176,37 @@ pub fn AddFeedModal(on_close: EventHandler<()>, on_feed_added: EventHandler<()>)
                 } else {
                     // ── Normal form ───────────────────────────
 
-                    // Feed URL field
+                    // Feed URL field (no label — placeholder is self-explanatory)
+                    input {
+                        id: "feed-url",
+                        r#type: "url",
+                        placeholder: "https://example.com/feed.xml",
+                        value: "{url_value}",
+                        disabled: is_loading,
+                        oninput: move |evt| {
+                            url_value.set(evt.value());
+                            // Clear any previous error when the user starts typing.
+                            if matches!(modal_state(), ModalState::Error(_)) {
+                                modal_state.set(ModalState::Idle);
+                            }
+                        },
+                        style: "padding:9px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text-primary); font-size:14px; width:100%; box-sizing:border-box; opacity:{input_opacity};",
+                    }
+
+                    // Optional custom title
                     div { style: "display:flex; flex-direction:column; gap:6px;",
                         label {
-                            r#for: "feed-url",
+                            r#for: "feed-title",
                             style: "font-size:12px; font-weight:500; color:var(--text-secondary);",
-                            "Feed URL"
+                            "Title (optional)"
                         }
                         input {
-                            id: "feed-url",
-                            r#type: "url",
-                            placeholder: "https://example.com/feed.xml",
-                            value: "{url_value}",
+                            id: "feed-title",
+                            r#type: "text",
+                            placeholder: "Leave blank to use the feed's own title",
+                            value: "{title_value}",
                             disabled: is_loading,
-                            oninput: move |evt| {
-                                url_value.set(evt.value());
-                                // Clear any previous error when the user starts typing.
-                                if matches!(modal_state(), ModalState::Error(_)) {
-                                    modal_state.set(ModalState::Idle);
-                                }
-                            },
+                            oninput: move |evt| title_value.set(evt.value()),
                             style: "padding:9px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text-primary); font-size:14px; width:100%; box-sizing:border-box; opacity:{input_opacity};",
                         }
                     }

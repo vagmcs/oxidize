@@ -124,6 +124,7 @@ pub async fn add_feed(
     pool: &sqlx::SqlitePool,
     url: &str,
     category_id: i64,
+    title_override: Option<&str>,
 ) -> Result<Feed, FeedApiError> {
     let parsed = resolve_and_parse(url).await?;
 
@@ -148,8 +149,14 @@ pub async fn add_feed(
         format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{s:02}Z")
     };
 
+    // Use the user-supplied title if provided, otherwise fall back to the feed's own title.
+    let title = title_override
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .unwrap_or(&parsed.title);
+
     // Persist the feed row.
-    let feed = insert_feed(pool, &parsed.url, &parsed.title, category_id, &now).await?;
+    let feed = insert_feed(pool, &parsed.url, title, category_id, &now).await?;
 
     // Bulk-insert all articles found in the current document.
     let mut inserted = 0usize;

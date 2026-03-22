@@ -5,6 +5,39 @@ use dioxus::prelude::*;
 use crate::components::settings_modal::ReaderFont;
 use crate::server_fns::{ArticleDto, get_article};
 
+/// Convert a string to uppercase following Greek typographic conventions:
+/// accented and diaeresis-marked characters lose their diacritics when
+/// capitalised (e.g. "ά" → "Α", not "Ά").  Non-Greek characters are
+/// uppercased normally via `char::to_uppercase`.
+fn to_display_uppercase(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        let upper = match c {
+            // Lowercase with tonos (acute accent) → plain uppercase
+            'ά' => 'Α', 'έ' => 'Ε', 'ή' => 'Η', 'ί' => 'Ι',
+            'ό' => 'Ο', 'ύ' => 'Υ', 'ώ' => 'Ω',
+            // Lowercase with diaeresis (dialytika) → plain uppercase
+            'ϊ' => 'Ι', 'ϋ' => 'Υ',
+            // Lowercase with diaeresis + tonos → plain uppercase
+            'ΐ' => 'Ι', 'ΰ' => 'Υ',
+            // Precomposed uppercase with tonos → plain uppercase
+            'Ά' => 'Α', 'Έ' => 'Ε', 'Ή' => 'Η', 'Ί' => 'Ι',
+            'Ό' => 'Ο', 'Ύ' => 'Υ', 'Ώ' => 'Ω',
+            // Uppercase with diaeresis → plain uppercase
+            'Ϊ' => 'Ι', 'Ϋ' => 'Υ',
+            // Everything else: standard Unicode uppercase
+            other => {
+                for ch in other.to_uppercase() {
+                    out.push(ch);
+                }
+                continue;
+            }
+        };
+        out.push(upper);
+    }
+    out
+}
+
 // ─────────────────────────────────────────────────────────────
 // ReaderPane
 // ─────────────────────────────────────────────────────────────
@@ -18,8 +51,19 @@ pub fn ReaderPane(selected_article_id: Signal<Option<i64>>, reader_font: ReaderF
         }
     });
 
+    // Scroll the reader back to the top whenever the selected article changes.
+    use_effect(move || {
+        let _ = selected_article_id();
+        spawn(async move {
+            let _ = document::eval(
+                "var el = document.getElementById('reader-pane'); if (el) el.scrollTop = 0;"
+            ).await;
+        });
+    });
+
     rsx! {
         div {
+            id: "reader-pane",
             style: "flex:1; height:100vh; overflow-y:auto; background:var(--bg);",
 
             match &*article_future.read() {
@@ -92,7 +136,8 @@ fn ReaderContent(article: ArticleDto, reader_font: ReaderFont) -> Element {
         if let Some(ref date) = article.published_at {
             parts.push(date[..10].to_string()); // YYYY-MM-DD
         }
-        parts.join("  ·  ")
+        // Apply Greek-aware uppercase: tones are dropped in all-caps text.
+        to_display_uppercase(&parts.join("  ·  "))
     };
 
     let body = article.content.unwrap_or_default();
@@ -102,9 +147,9 @@ fn ReaderContent(article: ArticleDto, reader_font: ReaderFont) -> Element {
         div {
             style: "padding:48px 32px; max-width:calc(72ch + 64px); margin:0 auto;",
 
-            // Feed · author · date
+            // Feed · author · date (Greek-aware uppercase applied in Rust)
             div {
-                style: "font-size:11px; font-weight:600; letter-spacing:0.07em; text-transform:uppercase; color:var(--text-muted); margin-bottom:12px;",
+                style: "font-size:11px; font-weight:600; letter-spacing:0.07em; color:var(--text-muted); margin-bottom:12px;",
                 "{meta}"
             }
 
