@@ -26,7 +26,7 @@ pub struct Article {
     pub feed_name: &'static str,
     pub age: &'static str,
     pub is_read: bool,
-    pub is_starred: bool,
+    pub is_pinned: bool,
     pub author: &'static str,
     pub published: &'static str,
     pub body: &'static str,
@@ -87,7 +87,7 @@ pub fn mock_articles() -> Vec<Article> {
             feed_name: "Hacker News",
             age: "2h ago",
             is_read: false,
-            is_starred: true,
+            is_pinned: true,
             author: "Alice Smith",
             published: "Jan 12, 2025",
             body: "<p>The Rust project has officially announced the Rust 2025 Edition, bringing a \
@@ -111,7 +111,7 @@ pub fn mock_articles() -> Vec<Article> {
             feed_name: "Hacker News",
             age: "5h ago",
             is_read: false,
-            is_starred: false,
+            is_pinned: false,
             author: "Bob Chen",
             published: "Jan 12, 2025",
             body: "<p>A detailed post-mortem of a production memory-safety incident at a large \
@@ -135,7 +135,7 @@ pub fn mock_articles() -> Vec<Article> {
             feed_name: "Hacker News",
             age: "1d ago",
             is_read: true,
-            is_starred: false,
+            is_pinned: false,
             author: "Carol Davies",
             published: "Jan 11, 2025",
             body: "<p>The W3C WebAssembly Working Group has published the final WebAssembly 2.0 \
@@ -159,7 +159,7 @@ pub fn mock_articles() -> Vec<Article> {
             feed_name: "Lobsters",
             age: "3h ago",
             is_read: false,
-            is_starred: false,
+            is_pinned: false,
             author: "Dan Kowalski",
             published: "Jan 12, 2025",
             body: "<p>A popular thread on Lobsters asks the community which build systems they use \
@@ -185,7 +185,7 @@ pub fn mock_articles() -> Vec<Article> {
             feed_name: "Reuters",
             age: "1h ago",
             is_read: false,
-            is_starred: false,
+            is_pinned: false,
             author: "Emma Rossi",
             published: "Jan 12, 2025",
             body: "<p>Global equity markets surged on Monday after the U.S. Federal Reserve \
@@ -209,7 +209,7 @@ pub fn mock_articles() -> Vec<Article> {
             feed_name: "Reuters",
             age: "6h ago",
             is_read: true,
-            is_starred: true,
+            is_pinned: true,
             author: "Fiona Nakamura",
             published: "Jan 12, 2025",
             body: "<p>Delegates from 194 countries concluded the Geneva Climate Summit with a \

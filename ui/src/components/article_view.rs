@@ -54,17 +54,17 @@ fn ReaderEmpty() -> Element {
 
 #[component]
 fn ReaderContent(article: Article, reader_font: ReaderFont) -> Element {
-    let pin_icon_class = if article.is_starred {
+    let pin_icon_class = if article.is_pinned {
         "ph ph-push-pin-fill"
     } else {
         "ph ph-push-pin"
     };
-    let star_color = if article.is_starred {
+    let star_color = if article.is_pinned {
         "var(--accent)"
     } else {
         "var(--text-muted)"
     };
-    let star_title = if article.is_starred {
+    let star_title = if article.is_pinned {
         "Unpin article"
     } else {
         "Pin article"

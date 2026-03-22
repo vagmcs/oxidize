@@ -1,0 +1,34 @@
+[package]
+name = "server"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "server"
+path = "src/main.rs"
+
+[dependencies]
+# Async runtime
+tokio = { version = "1", features = ["full"] }
+
+# HTTP client for fetching feeds
+reqwest = { version = "0.12", default-features = false, features = ["brotli","deflate","gzip","rustls-tls"] }
+
+# RSS/Atom feed parsing
+feed-rs = "2"
+
+# HTML parsing for auto-discovery
+scraper = "0.23"
+
+# SQLite database
+sqlx = { version = "0.8", features = ["macros","migrate","runtime-tokio","sqlite"] }
+
+# Error handling
+thiserror = "2"
+
+# Logging
+log = "0.4"
+env_logger = "0.11"
+
+# URL handling
+url = "2"

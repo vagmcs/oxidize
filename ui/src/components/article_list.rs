@@ -25,7 +25,7 @@ pub fn ArticleList(
         .into_iter()
         .filter(|a| match &selection {
             Selection::All => true,
-            Selection::Starred => a.is_starred,
+            Selection::Starred => a.is_pinned,
             Selection::Category(cat_id) => feeds
                 .iter()
                 .find(|f| f.id == a.feed_id)
@@ -137,7 +137,7 @@ fn ArticleCard(
                             style: "font-size:11px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;",
                             "{article.feed_name} · {article.age}"
                         }
-                        if article.is_starred {
+                        if article.is_pinned {
                             i { class: "ph ph-push-pin-fill", style: "font-size:13px; color:var(--accent); flex-shrink:0;" }
                         }
                     }

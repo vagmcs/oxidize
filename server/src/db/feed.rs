@@ -1,0 +1,213 @@
+//! Feed subscription repository.
+
+use sqlx::SqlitePool;
+
+use crate::db::DbError;
+
+// ── Row type ──────────────────────────────────────────────────────────────────
+
+/// A feed subscription row as stored in the `feeds` table.
+#[derive(Debug, Clone)]
+pub struct Feed {
+    pub id: i64,
+    pub url: String,
+    pub title: String,
+    pub category_id: i64,
+    /// RFC 3339 timestamp string.
+    pub last_fetched: String,
+}
+
+// ── Queries ───────────────────────────────────────────────────────────────────
+
+/// Return every feed, ordered by title.
+pub async fn list_feeds(pool: &SqlitePool) -> Result<Vec<Feed>, DbError> {
+    let rows = sqlx::query(
+        "SELECT id, url, title, category_id, last_fetched FROM feeds ORDER BY title ASC",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(DbError::Sqlx)?;
+
+    rows.iter().map(row_to_feed).collect()
+}
+
+/// Return all feeds belonging to a specific category.
+pub async fn list_feeds_by_category(
+    pool: &SqlitePool,
+    category_id: i64,
+) -> Result<Vec<Feed>, DbError> {
+    let rows = sqlx::query(
+        "SELECT id, url, title, category_id, last_fetched \
+         FROM feeds WHERE category_id = ? ORDER BY title ASC",
+    )
+    .bind(category_id)
+    .fetch_all(pool)
+    .await
+    .map_err(DbError::Sqlx)?;
+
+    rows.iter().map(row_to_feed).collect()
+}
+
+/// Look up a single feed by its primary key.
+pub async fn get_feed(pool: &SqlitePool, id: i64) -> Result<Option<Feed>, DbError> {
+    let row =
+        sqlx::query("SELECT id, url, title, category_id, last_fetched FROM feeds WHERE id = ?")
+            .bind(id)
+            .fetch_optional(pool)
+            .await
+            .map_err(DbError::Sqlx)?;
+
+    row.as_ref().map(row_to_feed).transpose()
+}
+
+/// Look up a single feed by its URL.
+pub async fn get_feed_by_url(pool: &SqlitePool, url: &str) -> Result<Option<Feed>, DbError> {
+    let row =
+        sqlx::query("SELECT id, url, title, category_id, last_fetched FROM feeds WHERE url = ?")
+            .bind(url)
+            .fetch_optional(pool)
+            .await
+            .map_err(DbError::Sqlx)?;
+
+    row.as_ref().map(row_to_feed).transpose()
+}
+
+/// Insert a new feed and return the newly created row.
+///
+/// # Errors
+///
+/// - [`DbError::NotFound`] if `category_id` does not refer to an existing category.
+/// - [`DbError::Duplicate`] if a feed with the same URL already exists.
+/// - [`DbError::Sqlx`] for any other database error.
+pub async fn insert_feed(
+    pool: &SqlitePool,
+    url: &str,
+    title: &str,
+    category_id: i64,
+    last_fetched: &str,
+) -> Result<Feed, DbError> {
+    // Verify the category exists before inserting.
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM categories WHERE id = ?")
+        .bind(category_id)
+        .fetch_one(pool)
+        .await
+        .map_err(DbError::Sqlx)?;
+
+    if count == 0 {
+        return Err(DbError::NotFound(format!(
+            "Category {category_id} not found"
+        )));
+    }
+
+    let id = sqlx::query(
+        "INSERT INTO feeds (url, title, category_id, last_fetched) VALUES (?, ?, ?, ?)",
+    )
+    .bind(url)
+    .bind(title)
+    .bind(category_id)
+    .bind(last_fetched)
+    .execute(pool)
+    .await
+    .map_err(|e| {
+        if let sqlx::Error::Database(ref db_err) = e {
+            if db_err.is_unique_violation() {
+                return DbError::Duplicate(format!("Feed with URL '{url}' already exists"));
+            }
+        }
+        DbError::Sqlx(e)
+    })?
+    .last_insert_rowid();
+
+    get_feed(pool, id)
+        .await?
+        .ok_or_else(|| DbError::NotFound(format!("Feed {id} not found after insert")))
+}
+
+/// Move a feed to a different category.
+///
+/// # Errors
+///
+/// - [`DbError::NotFound`] if the feed or the target category does not exist.
+pub async fn move_feed_to_category(
+    pool: &SqlitePool,
+    feed_id: i64,
+    category_id: i64,
+) -> Result<Feed, DbError> {
+    get_feed(pool, feed_id)
+        .await?
+        .ok_or_else(|| DbError::NotFound(format!("Feed {feed_id} not found")))?;
+
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM categories WHERE id = ?")
+        .bind(category_id)
+        .fetch_one(pool)
+        .await
+        .map_err(DbError::Sqlx)?;
+
+    if count == 0 {
+        return Err(DbError::NotFound(format!(
+            "Category {category_id} not found"
+        )));
+    }
+
+    sqlx::query("UPDATE feeds SET category_id = ? WHERE id = ?")
+        .bind(category_id)
+        .bind(feed_id)
+        .execute(pool)
+        .await
+        .map_err(DbError::Sqlx)?;
+
+    get_feed(pool, feed_id)
+        .await?
+        .ok_or_else(|| DbError::NotFound(format!("Feed {feed_id} not found after update")))
+}
+
+/// Update the `last_fetched` timestamp on a feed after a successful poll.
+pub async fn update_feed_last_fetched(
+    pool: &SqlitePool,
+    feed_id: i64,
+    now: &str,
+) -> Result<(), DbError> {
+    let rows = sqlx::query("UPDATE feeds SET last_fetched = ? WHERE id = ?")
+        .bind(now)
+        .bind(feed_id)
+        .execute(pool)
+        .await
+        .map_err(DbError::Sqlx)?
+        .rows_affected();
+
+    if rows == 0 {
+        return Err(DbError::NotFound(format!("Feed {feed_id} not found")));
+    }
+
+    Ok(())
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+fn row_to_feed(row: &sqlx::sqlite::SqliteRow) -> Result<Feed, DbError> {
+    use sqlx::Row;
+    Ok(Feed {
+        id: row.try_get("id")?,
+        url: row.try_get("url")?,
+        title: row.try_get("title")?,
+        category_id: row.try_get("category_id")?,
+        last_fetched: row.try_get("last_fetched")?,
+    })
+}
+
+/// Delete a feed and all of its articles (cascade is handled by the schema's
+/// `ON DELETE CASCADE` on the `articles` table).
+pub async fn delete_feed(pool: &SqlitePool, feed_id: i64) -> Result<(), DbError> {
+    let rows = sqlx::query("DELETE FROM feeds WHERE id = ?")
+        .bind(feed_id)
+        .execute(pool)
+        .await
+        .map_err(DbError::Sqlx)?
+        .rows_affected();
+
+    if rows == 0 {
+        return Err(DbError::NotFound(format!("Feed {feed_id} not found")));
+    }
+
+    Ok(())
+}

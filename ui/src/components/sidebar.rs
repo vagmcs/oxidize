@@ -41,7 +41,7 @@ pub fn Sidebar(
 ) -> Element {
     let categories = mock_categories();
     let feeds = mock_feeds();
-    let is_starred_active = selection == Selection::Starred;
+    let is_pinned_active = selection == Selection::Starred;
     let collapsed: Signal<Vec<u32>> = use_signal(Vec::new);
     let theme_icon_class = if is_dark { "ph ph-sun" } else { "ph ph-moon" };
     let theme_title = if is_dark {
@@ -84,10 +84,10 @@ pub fn Sidebar(
                 // Starred
                 div {
                     class: "nav-row",
-                    style: "display:flex; align-items:center; gap:6px; padding:7px 16px; cursor:pointer; border-radius:6px; margin:0 6px; background:{nav_bg(is_starred_active)};",
+                    style: "display:flex; align-items:center; gap:6px; padding:7px 16px; cursor:pointer; border-radius:6px; margin:0 6px; background:{nav_bg(is_pinned_active)};",
                     onclick: move |_| on_select.call(Selection::Starred),
-                    i { class: "ph ph-push-pin", style: "font-size:14px; color:{nav_color(is_starred_active)};" }
-                    span { style: "font-size:13px; font-weight:500; color:{nav_color(is_starred_active)};", "Pinned" }
+                    i { class: "ph ph-push-pin", style: "font-size:14px; color:{nav_color(is_pinned_active)};" }
+                    span { style: "font-size:13px; font-weight:500; color:{nav_color(is_pinned_active)};", "Pinned" }
                 }
 
                 div { style: "height:1px; background:var(--border); margin:8px 16px;" }
