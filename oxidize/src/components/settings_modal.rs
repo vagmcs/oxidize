@@ -208,7 +208,7 @@ pub fn SettingsModal(
                 div {
                     style: "display:flex; justify-content:flex-end;",
                     button {
-                        style: "padding:8px 20px; border:none; background:var(--accent); color:#ffffff; font-size:13px; font-weight:600; border-radius:8px; cursor:pointer;",
+                        class: "modal-btn-save",
                         onclick: move |_| on_close.call(()),
                         "Done"
                     }
