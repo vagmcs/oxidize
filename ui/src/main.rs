@@ -256,6 +256,63 @@ enum Selection {
 }
 
 // ─────────────────────────────────────────────────────────────
+// Reader font choice
+// ─────────────────────────────────────────────────────────────
+
+#[derive(Clone, PartialEq, Copy)]
+enum ReaderFont {
+    CrimsonPro,
+    Merriweather,
+    Lora,
+    LibreBaskerville,
+    EbGaramond,
+    OpenDyslexic,
+    Nunito,
+    AtkinsonHyperlegible,
+}
+
+impl ReaderFont {
+    fn css_value(self) -> &'static str {
+        match self {
+            ReaderFont::CrimsonPro => "\"Crimson Pro\",serif",
+            ReaderFont::Merriweather => "\"Merriweather\",serif",
+            ReaderFont::Lora => "\"Lora\",serif",
+            ReaderFont::LibreBaskerville => "\"Libre Baskerville\",serif",
+            ReaderFont::EbGaramond => "\"EB Garamond\",serif",
+            ReaderFont::OpenDyslexic => "\"OpenDyslexic\",system-ui,sans-serif",
+            ReaderFont::Nunito => "\"Nunito\",system-ui,sans-serif",
+            ReaderFont::AtkinsonHyperlegible => "\"Atkinson Hyperlegible\",system-ui,sans-serif",
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            ReaderFont::CrimsonPro => "Crimson Pro",
+            ReaderFont::Merriweather => "Merriweather",
+            ReaderFont::Lora => "Lora",
+            ReaderFont::LibreBaskerville => "Libre Baskerville",
+            ReaderFont::EbGaramond => "EB Garamond",
+            ReaderFont::OpenDyslexic => "OpenDyslexic",
+            ReaderFont::Nunito => "Nunito",
+            ReaderFont::AtkinsonHyperlegible => "Atkinson Hyperlegible",
+        }
+    }
+
+    fn preview_style(self) -> &'static str {
+        match self {
+            ReaderFont::CrimsonPro => "font-family:'Crimson Pro',serif",
+            ReaderFont::Merriweather => "font-family:'Merriweather',serif",
+            ReaderFont::Lora => "font-family:'Lora',serif",
+            ReaderFont::LibreBaskerville => "font-family:'Libre Baskerville',serif",
+            ReaderFont::EbGaramond => "font-family:'EB Garamond',serif",
+            ReaderFont::OpenDyslexic => "font-family:'OpenDyslexic',sans-serif",
+            ReaderFont::Nunito => "font-family:'Nunito',sans-serif",
+            ReaderFont::AtkinsonHyperlegible => "font-family:'Atkinson Hyperlegible',sans-serif",
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
 // main
 // ─────────────────────────────────────────────────────────────
 
@@ -275,6 +332,8 @@ fn App() -> Element {
     // Theme: None = follow OS, Some(true) = force dark, Some(false) = force light
     let mut theme: Signal<Option<bool>> = use_signal(|| None);
     let is_dark = theme() == Some(true);
+    let mut show_settings_modal: Signal<bool> = use_signal(|| false);
+    let mut reader_font: Signal<ReaderFont> = use_signal(|| ReaderFont::CrimsonPro);
 
     // Resizable column widths (px)
     let mut sidebar_width: Signal<f64> = use_signal(|| 240.0);
@@ -291,7 +350,7 @@ fn App() -> Element {
 
         div {
             class: match theme() { Some(true) => "dark", Some(false) => "light", None => "" },
-            style: "display:flex; height:100vh; background:var(--bg); color:var(--text-primary); overflow:hidden; position:relative;",
+            style: "display:flex; height:100vh; background:var(--bg); color:var(--text-primary); overflow:hidden; position:relative; --prose-font:{reader_font().css_value()};",
 
             Sidebar {
                 width: sidebar_width(),
@@ -305,6 +364,7 @@ fn App() -> Element {
                 on_toggle_theme: move |_: ()| {
                     theme.set(Some(!is_dark));
                 },
+                on_open_settings: move |_: ()| show_settings_modal.set(true),
             }
 
             // Handle between sidebar and article list
@@ -336,6 +396,7 @@ fn App() -> Element {
 
             ReaderPane {
                 selected_article_id: selected_article_id(),
+                reader_font: reader_font(),
             }
 
             // Full-screen overlay that captures mousemove/mouseup during a drag
@@ -363,10 +424,17 @@ fn App() -> Element {
             }
         }
 
-        // Modal rendered outside the flex container so it is never clipped
+        // Modals rendered outside the flex container so they are never clipped
         if show_add_feed_modal() {
             AddFeedModal {
                 on_close: move |_: ()| show_add_feed_modal.set(false),
+            }
+        }
+        if show_settings_modal() {
+            SettingsModal {
+                reader_font: reader_font(),
+                on_change_font: move |f: ReaderFont| reader_font.set(f),
+                on_close: move |_: ()| show_settings_modal.set(false),
             }
         }
     }
@@ -406,6 +474,7 @@ fn Sidebar(
     on_select: EventHandler<Selection>,
     on_add_feed: EventHandler<()>,
     on_toggle_theme: EventHandler<()>,
+    on_open_settings: EventHandler<()>,
 ) -> Element {
     let categories = mock_categories();
     let feeds = mock_feeds();
@@ -429,11 +498,20 @@ fn Sidebar(
                     style: "font-size:16px; font-weight:600; color:var(--accent); letter-spacing:-0.3px;",
                     "Oxidize"
                 }
-                button {
-                    title: "{theme_title}",
-                    style: "background:transparent; border:none; cursor:pointer; font-size:15px; color:var(--text-muted); padding:2px 4px; line-height:1;",
-                    onclick: move |_| on_toggle_theme.call(()),
-                    i { class: "{theme_icon_class}" }
+                div {
+                    style: "display:flex; align-items:center; gap:4px;",
+                    button {
+                        title: "{theme_title}",
+                        style: "background:transparent; border:none; cursor:pointer; font-size:15px; color:var(--text-muted); padding:2px 4px; line-height:1;",
+                        onclick: move |_| on_toggle_theme.call(()),
+                        i { class: "{theme_icon_class}" }
+                    }
+                    button {
+                        title: "Settings",
+                        style: "background:transparent; border:none; cursor:pointer; font-size:15px; color:var(--text-muted); padding:2px 4px; line-height:1;",
+                        onclick: move |_| on_open_settings.call(()),
+                        i { class: "ph ph-gear" }
+                    }
                 }
             }
             div { style: "height:1px; background:var(--border); margin:0 16px;" }
@@ -747,7 +825,7 @@ fn ArticleCard(
 // ─────────────────────────────────────────────────────────────
 
 #[component]
-fn ReaderPane(selected_article_id: Option<u32>) -> Element {
+fn ReaderPane(selected_article_id: Option<u32>, reader_font: ReaderFont) -> Element {
     let articles = mock_articles();
     let article = selected_article_id.and_then(|id| articles.into_iter().find(|a| a.id == id));
 
@@ -756,7 +834,7 @@ fn ReaderPane(selected_article_id: Option<u32>) -> Element {
             style: "flex:1; height:100vh; overflow-y:auto; background:var(--bg);",
 
             if let Some(a) = article {
-                ReaderContent { article: a }
+                ReaderContent { article: a, reader_font }
             } else {
                 ReaderEmpty {}
             }
@@ -790,7 +868,7 @@ fn ReaderEmpty() -> Element {
 // ─────────────────────────────────────────────────────────────
 
 #[component]
-fn ReaderContent(article: Article) -> Element {
+fn ReaderContent(article: Article, reader_font: ReaderFont) -> Element {
     let pin_icon_class = if article.is_starred {
         "ph ph-push-pin-fill"
     } else {
@@ -822,7 +900,7 @@ fn ReaderContent(article: Article) -> Element {
             div {
                 style: "display:flex; align-items:flex-start; gap:12px; margin-bottom:20px;",
                 h1 {
-                    style: "font-size:28px; font-weight:600; line-height:1.3; color:var(--text-primary); flex:1;",
+                    style: "font-size:28px; font-weight:600; line-height:1.3; color:var(--text-primary); flex:1; font-family:{reader_font.css_value()};",
                     "{article.title}"
                 }
                 span {
@@ -960,6 +1038,108 @@ fn AddFeedModal(on_close: EventHandler<()>) -> Element {
                         style: "padding:8px 18px; border:none; background:var(--accent); color:#ffffff; font-size:13px; font-weight:600; border-radius:8px; cursor:pointer;",
                         onclick: move |_| on_close.call(()),
                         "Add"
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
+// SettingsModal
+// ─────────────────────────────────────────────────────────────
+
+#[component]
+fn SettingsModal(
+    reader_font: ReaderFont,
+    on_change_font: EventHandler<ReaderFont>,
+    on_close: EventHandler<()>,
+) -> Element {
+    let all_fonts = [
+        ReaderFont::CrimsonPro,
+        ReaderFont::Merriweather,
+        ReaderFont::Lora,
+        ReaderFont::LibreBaskerville,
+        ReaderFont::EbGaramond,
+        ReaderFont::OpenDyslexic,
+        ReaderFont::Nunito,
+        ReaderFont::AtkinsonHyperlegible,
+    ];
+
+    rsx! {
+        div {
+            style: "position:fixed; inset:0; background:rgba(0,0,0,0.55); display:flex; align-items:center; justify-content:center; z-index:1000; isolation:isolate;",
+            onclick: move |_| on_close.call(()),
+            onkeydown: move |evt| {
+                if evt.key() == Key::Escape {
+                    on_close.call(());
+                }
+            },
+
+            div {
+                style: "position:relative; z-index:1001; background:var(--surface); border:1px solid var(--border); border-radius:16px; width:480px; padding:32px; display:flex; flex-direction:column; gap:24px; box-shadow:0 24px 64px rgba(0,0,0,0.45);",
+                onclick: move |evt| evt.stop_propagation(),
+
+                // Header
+                div {
+                    style: "display:flex; align-items:center; justify-content:space-between;",
+                    span {
+                        style: "font-size:17px; font-weight:600; color:var(--text-primary);",
+                        "Settings"
+                    }
+                    button {
+                        style: "background:transparent; border:none; cursor:pointer; font-size:18px; color:var(--text-muted); padding:2px 4px; line-height:1;",
+                        onclick: move |_| on_close.call(()),
+                        i { class: "ph ph-x" }
+                    }
+                }
+
+                // Font picker section
+                div {
+                    style: "display:flex; flex-direction:column; gap:14px;",
+
+                    span {
+                        style: "font-size:13px; font-weight:600; color:var(--text-primary);",
+                        "Font"
+                    }
+
+                    // Font grid
+                    div { class: "font-group",
+                        for font in all_fonts {
+                            {
+                                let is_active = reader_font == font;
+                                let label = font.label();
+                                let preview_style = font.preview_style();
+                                rsx! {
+                                    button {
+                                        key: "{label}",
+                                        class: if is_active { "font-option active" } else { "font-option" },
+                                        onclick: move |_| on_change_font.call(font),
+                                        span { class: "font-preview", style: "{preview_style}", "Aa" }
+                                        span { class: "font-label", "{label}" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Live preview
+                    div {
+                        style: "margin-top:4px; padding:16px; border:1px solid var(--border); border-radius:10px; background:var(--bg);",
+                        p {
+                            style: "font-size:15px; line-height:1.7; color:var(--text-primary); font-family:{reader_font.css_value()}; margin:0;",
+                            "The quick brown fox jumps over the lazy dog."
+                        }
+                    }
+                }
+
+                // Done button
+                div {
+                    style: "display:flex; justify-content:flex-end;",
+                    button {
+                        style: "padding:8px 20px; border:none; background:var(--accent); color:#ffffff; font-size:13px; font-weight:600; border-radius:8px; cursor:pointer;",
+                        onclick: move |_| on_close.call(()),
+                        "Done"
                     }
                 }
             }
