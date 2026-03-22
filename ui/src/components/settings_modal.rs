@@ -1,0 +1,162 @@
+#![allow(non_snake_case)]
+
+use dioxus::prelude::*;
+
+// ─────────────────────────────────────────────────────────────
+// ReaderFont
+// ─────────────────────────────────────────────────────────────
+
+#[derive(Clone, PartialEq, Copy)]
+pub enum ReaderFont {
+    CrimsonPro,
+    Merriweather,
+    Lora,
+    LibreBaskerville,
+    EbGaramond,
+    OpenDyslexic,
+    Nunito,
+    AtkinsonHyperlegible,
+}
+
+impl ReaderFont {
+    pub fn css_value(self) -> &'static str {
+        match self {
+            ReaderFont::CrimsonPro => "\"Crimson Pro\",serif",
+            ReaderFont::Merriweather => "\"Merriweather\",serif",
+            ReaderFont::Lora => "\"Lora\",serif",
+            ReaderFont::LibreBaskerville => "\"Libre Baskerville\",serif",
+            ReaderFont::EbGaramond => "\"EB Garamond\",serif",
+            ReaderFont::OpenDyslexic => "\"OpenDyslexic\",system-ui,sans-serif",
+            ReaderFont::Nunito => "\"Nunito\",system-ui,sans-serif",
+            ReaderFont::AtkinsonHyperlegible => "\"Atkinson Hyperlegible\",system-ui,sans-serif",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ReaderFont::CrimsonPro => "Crimson Pro",
+            ReaderFont::Merriweather => "Merriweather",
+            ReaderFont::Lora => "Lora",
+            ReaderFont::LibreBaskerville => "Libre Baskerville",
+            ReaderFont::EbGaramond => "EB Garamond",
+            ReaderFont::OpenDyslexic => "OpenDyslexic",
+            ReaderFont::Nunito => "Nunito",
+            ReaderFont::AtkinsonHyperlegible => "Atkinson Hyperlegible",
+        }
+    }
+
+    pub fn preview_style(self) -> &'static str {
+        match self {
+            ReaderFont::CrimsonPro => "font-family:'Crimson Pro',serif",
+            ReaderFont::Merriweather => "font-family:'Merriweather',serif",
+            ReaderFont::Lora => "font-family:'Lora',serif",
+            ReaderFont::LibreBaskerville => "font-family:'Libre Baskerville',serif",
+            ReaderFont::EbGaramond => "font-family:'EB Garamond',serif",
+            ReaderFont::OpenDyslexic => "font-family:'OpenDyslexic',sans-serif",
+            ReaderFont::Nunito => "font-family:'Nunito',sans-serif",
+            ReaderFont::AtkinsonHyperlegible => "font-family:'Atkinson Hyperlegible',sans-serif",
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
+// SettingsModal
+// ─────────────────────────────────────────────────────────────
+
+#[component]
+pub fn SettingsModal(
+    reader_font: ReaderFont,
+    on_change_font: EventHandler<ReaderFont>,
+    on_close: EventHandler<()>,
+) -> Element {
+    let all_fonts = [
+        ReaderFont::CrimsonPro,
+        ReaderFont::Merriweather,
+        ReaderFont::Lora,
+        ReaderFont::LibreBaskerville,
+        ReaderFont::EbGaramond,
+        ReaderFont::OpenDyslexic,
+        ReaderFont::Nunito,
+        ReaderFont::AtkinsonHyperlegible,
+    ];
+
+    rsx! {
+        div {
+            style: "position:fixed; inset:0; background:rgba(0,0,0,0.55); display:flex; align-items:center; justify-content:center; z-index:1000; isolation:isolate;",
+            onclick: move |_| on_close.call(()),
+            onkeydown: move |evt| {
+                if evt.key() == Key::Escape {
+                    on_close.call(());
+                }
+            },
+
+            div {
+                style: "position:relative; z-index:1001; background:var(--surface); border:1px solid var(--border); border-radius:16px; width:480px; padding:32px; display:flex; flex-direction:column; gap:24px; box-shadow:0 24px 64px rgba(0,0,0,0.45);",
+                onclick: move |evt| evt.stop_propagation(),
+
+                // Header
+                div {
+                    style: "display:flex; align-items:center; justify-content:space-between;",
+                    span {
+                        style: "font-size:17px; font-weight:600; color:var(--text-primary);",
+                        "Settings"
+                    }
+                    button {
+                        style: "background:transparent; border:none; cursor:pointer; font-size:18px; color:var(--text-muted); padding:2px 4px; line-height:1;",
+                        onclick: move |_| on_close.call(()),
+                        i { class: "ph ph-x" }
+                    }
+                }
+
+                // Font picker section
+                div {
+                    style: "display:flex; flex-direction:column; gap:14px;",
+
+                    span {
+                        style: "font-size:13px; font-weight:600; color:var(--text-primary);",
+                        "Font"
+                    }
+
+                    // Font grid
+                    div { class: "font-group",
+                        for font in all_fonts {
+                            {
+                                let is_active = reader_font == font;
+                                let label = font.label();
+                                let preview_style = font.preview_style();
+                                rsx! {
+                                    button {
+                                        key: "{label}",
+                                        class: if is_active { "font-option active" } else { "font-option" },
+                                        onclick: move |_| on_change_font.call(font),
+                                        span { class: "font-preview", style: "{preview_style}", "Aa" }
+                                        span { class: "font-label", "{label}" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Live preview
+                    div {
+                        style: "margin-top:4px; padding:16px; border:1px solid var(--border); border-radius:10px; background:var(--bg);",
+                        p {
+                            style: "font-size:15px; line-height:1.7; color:var(--text-primary); font-family:{reader_font.css_value()}; margin:0;",
+                            "The quick brown fox jumps over the lazy dog."
+                        }
+                    }
+                }
+
+                // Done button
+                div {
+                    style: "display:flex; justify-content:flex-end;",
+                    button {
+                        style: "padding:8px 20px; border:none; background:var(--accent); color:#ffffff; font-size:13px; font-weight:600; border-radius:8px; cursor:pointer;",
+                        onclick: move |_| on_close.call(()),
+                        "Done"
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,197 @@
+#![allow(non_snake_case)]
+
+use dioxus::prelude::*;
+
+use crate::components::add_feed_modal::AddFeedModal;
+use crate::components::article_list::ArticleList;
+use crate::components::article_view::ReaderPane;
+use crate::components::settings_modal::{ReaderFont, SettingsModal};
+use crate::components::sidebar::Sidebar;
+
+// ─────────────────────────────────────────────────────────────
+// Selection state
+//
+// We track what is currently "selected" in the sidebar with a
+// dedicated enum so the semantics are unambiguous:
+//
+//   Selection::All              → show every article
+//   Selection::Starred          → show pinned articles
+//   Selection::Category(id)     → show all articles whose feed
+//                                 belongs to that category
+//   Selection::Feed(id)         → show articles for one feed
+// ─────────────────────────────────────────────────────────────
+
+#[derive(Clone, PartialEq)]
+#[allow(dead_code)]
+pub enum Selection {
+    All,
+    Starred,
+    Category(u32),
+    Feed(u32),
+}
+
+// ─────────────────────────────────────────────────────────────
+// App
+// ─────────────────────────────────────────────────────────────
+
+#[component]
+pub fn App() -> Element {
+    let mut selection: Signal<Selection> = use_signal(|| Selection::Starred);
+    let mut selected_article_id: Signal<Option<u32>> = use_signal(|| None);
+    let mut show_add_feed_modal: Signal<bool> = use_signal(|| false);
+    // Theme: None = follow OS, Some(true) = force dark, Some(false) = force light
+    let mut theme: Signal<Option<bool>> = use_signal(|| None);
+
+    // On first mount, detect the OS colour-scheme so the toggle always knows
+    // what the *current* visual state is, even before the user has clicked.
+    use_effect(move || {
+        let mut theme = theme;
+        spawn(async move {
+            if theme.peek().is_none() {
+                let result = document::eval(
+                    "return window.matchMedia('(prefers-color-scheme: dark)').matches",
+                )
+                .await;
+                let os_dark = result.ok().and_then(|v| v.as_bool()).unwrap_or(false);
+                // Only write the detected value if the user hasn't clicked yet.
+                if theme.peek().is_none() {
+                    theme.set(Some(os_dark));
+                }
+            }
+        });
+    });
+
+    // is_dark reflects whichever source (signal or OS default) is in effect.
+    let is_dark = theme().unwrap_or(false);
+    let mut show_settings_modal: Signal<bool> = use_signal(|| false);
+    let mut reader_font: Signal<ReaderFont> = use_signal(|| ReaderFont::CrimsonPro);
+
+    // Resizable column widths (px)
+    let mut sidebar_width: Signal<f64> = use_signal(|| 240.0);
+    let mut list_width: Signal<f64> = use_signal(|| 340.0);
+
+    // Drag state: which handle is active + last mouse X
+    let mut dragging: Signal<Option<&'static str>> = use_signal(|| None); // "sidebar" | "list"
+    let mut drag_start_x: Signal<f64> = use_signal(|| 0.0);
+    let mut drag_start_w: Signal<f64> = use_signal(|| 0.0);
+
+    rsx! {
+        document::Link { rel: "stylesheet", href: asset!("/assets/style.css") }
+        document::Script { src: "https://unpkg.com/@phosphor-icons/web@2.1.1/src/index.js" }
+
+        div {
+            class: match theme() { Some(true) => "dark", Some(false) => "light", None => "" },
+            style: "display:flex; height:100vh; background:var(--bg); color:var(--text-primary); overflow:hidden; position:relative; --prose-font:{reader_font().css_value()};",
+
+            Sidebar {
+                width: sidebar_width(),
+                selection: selection(),
+                is_dark,
+                on_select: move |sel: Selection| {
+                    selection.set(sel);
+                    selected_article_id.set(None);
+                },
+                on_add_feed: move |_: ()| show_add_feed_modal.set(true),
+                on_toggle_theme: move |_: ()| {
+                    // Read the signal directly so we always get the latest value,
+                    // not a stale capture from a previous render.
+                    let currently_dark = theme().unwrap_or(false);
+                    theme.set(Some(!currently_dark));
+                },
+                on_open_settings: move |_: ()| show_settings_modal.set(true),
+            }
+
+            // Handle between sidebar and article list
+            ResizeHandle {
+                is_dragging: dragging() == Some("sidebar"),
+                onmousedown: move |x: f64| {
+                    dragging.set(Some("sidebar"));
+                    drag_start_x.set(x);
+                    drag_start_w.set(sidebar_width());
+                },
+            }
+
+            ArticleList {
+                width: list_width(),
+                selection: selection(),
+                selected_article_id: selected_article_id(),
+                on_select_article: move |id: u32| selected_article_id.set(Some(id)),
+            }
+
+            // Handle between article list and reader
+            ResizeHandle {
+                is_dragging: dragging() == Some("list"),
+                onmousedown: move |x: f64| {
+                    dragging.set(Some("list"));
+                    drag_start_x.set(x);
+                    drag_start_w.set(list_width());
+                },
+            }
+
+            ReaderPane {
+                selected_article_id: selected_article_id(),
+                reader_font: reader_font(),
+            }
+
+            // Full-screen overlay that captures mousemove/mouseup during a drag
+            if dragging().is_some() {
+                div {
+                    class: "drag-overlay",
+                    onmousemove: move |evt| {
+                        let dx = evt.client_coordinates().x as f64 - drag_start_x();
+                        match dragging() {
+                            Some("sidebar") => {
+                                let w = (drag_start_w() + dx).clamp(180.0, 340.0);
+                                sidebar_width.set(w);
+                            }
+                            Some("list") => {
+                                let w = (drag_start_w() + dx).clamp(240.0, 500.0);
+                                list_width.set(w);
+                            }
+                            _ => {}
+                        }
+                    },
+                    onmouseup: move |_| dragging.set(None),
+                    // Also cancel if the mouse leaves the window
+                    onmouseleave: move |_| dragging.set(None),
+                }
+            }
+        }
+
+        // Modals rendered outside the flex container so they are never clipped
+        if show_add_feed_modal() {
+            AddFeedModal {
+                on_close: move |_: ()| show_add_feed_modal.set(false),
+            }
+        }
+        if show_settings_modal() {
+            SettingsModal {
+                reader_font: reader_font(),
+                on_change_font: move |f: ReaderFont| reader_font.set(f),
+                on_close: move |_: ()| show_settings_modal.set(false),
+            }
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
+// ResizeHandle
+// ─────────────────────────────────────────────────────────────
+
+#[component]
+fn ResizeHandle(is_dragging: bool, onmousedown: EventHandler<f64>) -> Element {
+    let class = if is_dragging {
+        "resize-handle dragging"
+    } else {
+        "resize-handle"
+    };
+    rsx! {
+        div {
+            class: "{class}",
+            onmousedown: move |evt| {
+                evt.prevent_default();
+                onmousedown.call(evt.client_coordinates().x as f64);
+            },
+        }
+    }
+}

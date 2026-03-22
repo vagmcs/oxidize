@@ -1,0 +1,236 @@
+#![allow(non_snake_case)]
+
+use dioxus::prelude::*;
+
+use crate::mock::{Feed, mock_categories, mock_feeds};
+use crate::pages::home::Selection;
+
+// ─────────────────────────────────────────────────────────────
+// Style helpers
+// ─────────────────────────────────────────────────────────────
+
+pub fn nav_bg(active: bool) -> &'static str {
+    if active {
+        "rgba(217,119,6,0.08)"
+    } else {
+        "transparent"
+    }
+}
+
+pub fn nav_color(active: bool) -> &'static str {
+    if active {
+        "var(--accent)"
+    } else {
+        "var(--text-primary)"
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
+// Sidebar
+// ─────────────────────────────────────────────────────────────
+
+#[component]
+pub fn Sidebar(
+    width: f64,
+    selection: Selection,
+    is_dark: bool,
+    on_select: EventHandler<Selection>,
+    on_add_feed: EventHandler<()>,
+    on_toggle_theme: EventHandler<()>,
+    on_open_settings: EventHandler<()>,
+) -> Element {
+    let categories = mock_categories();
+    let feeds = mock_feeds();
+    let is_starred_active = selection == Selection::Starred;
+    let collapsed: Signal<Vec<u32>> = use_signal(Vec::new);
+    let theme_icon_class = if is_dark { "ph ph-sun" } else { "ph ph-moon" };
+    let theme_title = if is_dark {
+        "Switch to light mode"
+    } else {
+        "Switch to dark mode"
+    };
+
+    rsx! {
+        div {
+            style: "width:{width}px; min-width:{width}px; height:100vh; overflow-y:auto; background:var(--surface); display:flex; flex-direction:column;",
+
+            // App title row + theme toggle
+            div {
+                style: "padding:20px 16px 12px; display:flex; align-items:center; justify-content:space-between;",
+                span {
+                    style: "font-size:16px; font-weight:600; color:var(--accent); letter-spacing:-0.3px;",
+                    "Oxidize"
+                }
+                div {
+                    style: "display:flex; align-items:center; gap:4px;",
+                    button {
+                        title: "{theme_title}",
+                        style: "background:transparent; border:none; cursor:pointer; font-size:15px; color:var(--text-muted); padding:2px 4px; line-height:1;",
+                        onclick: move |_| on_toggle_theme.call(()),
+                        i { class: "{theme_icon_class}" }
+                    }
+                    button {
+                        title: "Settings",
+                        style: "background:transparent; border:none; cursor:pointer; font-size:15px; color:var(--text-muted); padding:2px 4px; line-height:1;",
+                        onclick: move |_| on_open_settings.call(()),
+                        i { class: "ph ph-gear" }
+                    }
+                }
+            }
+            div { style: "height:1px; background:var(--border); margin:0 16px;" }
+
+            div { style: "padding:8px 0; flex:1;",
+
+                // Starred
+                div {
+                    class: "nav-row",
+                    style: "display:flex; align-items:center; gap:6px; padding:7px 16px; cursor:pointer; border-radius:6px; margin:0 6px; background:{nav_bg(is_starred_active)};",
+                    onclick: move |_| on_select.call(Selection::Starred),
+                    i { class: "ph ph-push-pin", style: "font-size:14px; color:{nav_color(is_starred_active)};" }
+                    span { style: "font-size:13px; font-weight:500; color:{nav_color(is_starred_active)};", "Pinned" }
+                }
+
+                div { style: "height:1px; background:var(--border); margin:8px 16px;" }
+
+                // Categories
+                for cat in categories.iter() {
+                    SidebarCategory {
+                        key: "{cat.id}",
+                        cat_id: cat.id,
+                        cat_name: cat.name,
+                        feeds: feeds.clone(),
+                        selection: selection.clone(),
+                        collapsed,
+                        on_select,
+                    }
+                }
+            }
+
+            // Add Feed button
+            div { style: "padding:16px;",
+                button {
+                    class: "btn-add-feed",
+                    onclick: move |_| on_add_feed.call(()),
+                    "Add Feed"
+                }
+            }
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
+// SidebarCategory
+// ─────────────────────────────────────────────────────────────
+
+#[component]
+fn SidebarCategory(
+    cat_id: u32,
+    cat_name: &'static str,
+    feeds: Vec<Feed>,
+    selection: Selection,
+    collapsed: Signal<Vec<u32>>,
+    on_select: EventHandler<Selection>,
+) -> Element {
+    let cat_feeds: Vec<Feed> = feeds
+        .into_iter()
+        .filter(|f| f.category_id == cat_id)
+        .collect();
+
+    let is_collapsed = collapsed.read().contains(&cat_id);
+    let arrow_class = if is_collapsed {
+        "ph ph-caret-right"
+    } else {
+        "ph ph-caret-down"
+    };
+    let is_cat_active = selection == Selection::Category(cat_id);
+
+    rsx! {
+        // Category header — clicking selects the whole category
+        div {
+            class: "nav-row",
+            style: "display:flex; align-items:center; justify-content:space-between; padding:6px 16px; cursor:pointer; user-select:none; border-radius:6px; margin:0 6px; background:{nav_bg(is_cat_active)};",
+            onclick: move |_| on_select.call(Selection::Category(cat_id)),
+
+            div {
+                style: "display:flex; align-items:center; gap:6px;",
+                // Collapse/expand chevron — stops propagation so it doesn't also fire the category select
+                span {
+                    style: "font-size:12px; color:var(--text-muted); padding:2px 4px; display:flex; align-items:center;",
+                    onclick: move |evt| {
+                        evt.stop_propagation();
+                        let mut list = collapsed.read().clone();
+                        if list.contains(&cat_id) {
+                            list.retain(|&x| x != cat_id);
+                        } else {
+                            list.push(cat_id);
+                        }
+                        *collapsed.write() = list;
+                    },
+                    i { class: "{arrow_class}" }
+                }
+                span {
+                    style: "font-size:11px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:{nav_color(is_cat_active)};",
+                    "{cat_name}"
+                }
+            }
+        }
+
+        // Feed rows (only when not collapsed)
+        if !is_collapsed {
+            for feed in cat_feeds.iter() {
+                SidebarFeedRow {
+                    key: "{feed.id}",
+                    feed: feed.clone(),
+                    selection: selection.clone(),
+                    on_select,
+                }
+            }
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
+// SidebarFeedRow
+// ─────────────────────────────────────────────────────────────
+
+#[component]
+fn SidebarFeedRow(feed: Feed, selection: Selection, on_select: EventHandler<Selection>) -> Element {
+    let feed_id = feed.id;
+    let is_active = selection == Selection::Feed(feed_id);
+
+    rsx! {
+        div {
+            class: "nav-row",
+            style: "display:flex; align-items:center; justify-content:space-between; padding:6px 16px 6px 32px; cursor:pointer; border-radius:6px; margin:0 6px; background:{nav_bg(is_active)};",
+            onclick: move |_| on_select.call(Selection::Feed(feed_id)),
+            span {
+                style: "font-size:13px; color:{nav_color(is_active)}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;",
+                "{feed.title}"
+            }
+            if feed.unread > 0 {
+                UnreadBadge { count: feed.unread, active: is_active }
+            }
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
+// UnreadBadge
+// ─────────────────────────────────────────────────────────────
+
+#[component]
+fn UnreadBadge(count: u32, active: bool) -> Element {
+    let bg = if active {
+        "var(--accent)"
+    } else {
+        "rgba(217,119,6,0.15)"
+    };
+    let color = if active { "#ffffff" } else { "var(--accent)" };
+
+    rsx! {
+        span {
+            style: "font-size:10px; font-weight:600; padding:1px 6px; border-radius:10px; background:{bg}; color:{color}; min-width:18px; text-align:center; flex-shrink:0;",
+            "{count}"
+        }
+    }
+}
