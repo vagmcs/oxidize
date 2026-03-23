@@ -40,7 +40,7 @@ reqwest = { version = "0.12", default-features = false, features = [
 feed-rs = "2"
 
 # HTML parsing for auto-discovery
-scraper = "0.23"
+scraper = "0.26"
 
 # SQLite database
 sqlx = { version = "0.8", features = [
