@@ -4,3 +4,5 @@ dist/
 *.db-shm
 *.db-wal
 .git/
+.claude
+Dockerfile
