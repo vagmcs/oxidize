@@ -398,41 +398,57 @@ pub async fn get_article_with_feed_title(
     Ok(row.map(ArticleWithFeedTitle::from))
 }
 
-/// Fetch all articles matching `selection`, ordered newest-first, each
-/// joined with its feed's title.
+/// Fetch articles matching `selection`, ordered newest-first, each joined
+/// with its feed's title.
+///
+/// Results are paged: `limit` controls the page size and `offset` the
+/// starting position.  The caller can detect the last page when the returned
+/// slice is shorter than `limit`.
 pub async fn list_articles_for_selection(
     pool: &SqlitePool,
     selection: ArticleSelection,
+    offset: i64,
+    limit: i64,
 ) -> Result<Vec<ArticleWithFeedTitle>, DbError> {
     let rows: Vec<ArticleWithFeedTitleRow> = match selection {
         ArticleSelection::All => {
-            sqlx::query_as(&format!("{ARTICLE_FEED_JOIN_BASE} {ARTICLE_ORDER}"))
-                .fetch_all(pool)
-                .await
-                .map_err(DbError::Sqlx)?
+            sqlx::query_as(&format!(
+                "{ARTICLE_FEED_JOIN_BASE} {ARTICLE_ORDER} LIMIT ? OFFSET ?"
+            ))
+            .bind(limit)
+            .bind(offset)
+            .fetch_all(pool)
+            .await
+            .map_err(DbError::Sqlx)?
         }
         ArticleSelection::Starred => {
             sqlx::query_as(&format!(
-                "{ARTICLE_FEED_JOIN_BASE} WHERE a.is_pinned = 1 {ARTICLE_ORDER}"
+                "{ARTICLE_FEED_JOIN_BASE} WHERE a.is_pinned = 1 {ARTICLE_ORDER} LIMIT ? OFFSET ?"
             ))
+            .bind(limit)
+            .bind(offset)
             .fetch_all(pool)
             .await
             .map_err(DbError::Sqlx)?
         }
         ArticleSelection::Feed(feed_id) => {
             sqlx::query_as(&format!(
-                "{ARTICLE_FEED_JOIN_BASE} WHERE a.feed_id = ? {ARTICLE_ORDER}"
+                "{ARTICLE_FEED_JOIN_BASE} WHERE a.feed_id = ? {ARTICLE_ORDER} LIMIT ? OFFSET ?"
             ))
             .bind(feed_id)
+            .bind(limit)
+            .bind(offset)
             .fetch_all(pool)
             .await
             .map_err(DbError::Sqlx)?
         }
         ArticleSelection::Category(cat_id) => {
             sqlx::query_as(&format!(
-                "{ARTICLE_FEED_JOIN_BASE} WHERE f.category_id = ? {ARTICLE_ORDER}"
+                "{ARTICLE_FEED_JOIN_BASE} WHERE f.category_id = ? {ARTICLE_ORDER} LIMIT ? OFFSET ?"
             ))
             .bind(cat_id)
+            .bind(limit)
+            .bind(offset)
             .fetch_all(pool)
             .await
             .map_err(DbError::Sqlx)?

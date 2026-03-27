@@ -9,12 +9,14 @@
 
 use crate::db::DbError;
 use crate::db::feed::{
-    Feed, delete_feed, get_feed, insert_feed, list_feeds, move_feed_to_category, update_feed,
-    update_feed_last_fetched,
+    Feed, delete_feed, get_feed, insert_feed, list_feeds, move_feed_to_category, set_feed_error,
+    update_feed, update_feed_last_fetched,
 };
 
 use crate::feed::discover::discover_feed_url;
-use crate::feed::fetch::{FetchedDocument, build_client, fetch_url};
+use crate::feed::fetch::{FetchedDocument, fetch_url};
+
+use reqwest::Client;
 use crate::feed::parse::parse_feed;
 use crate::feed::{FeedError, ParsedFeed};
 
@@ -54,11 +56,9 @@ pub struct FeedPreview {
 ///
 /// If the URL returns HTML, auto-discovery is attempted.  On success the
 /// [`ParsedFeed`] and the final resolved feed URL are returned.
-async fn resolve_and_parse(url: &str) -> Result<ParsedFeed, FeedApiError> {
-    let client = build_client()?;
-
+async fn resolve_and_parse(client: &Client, url: &str) -> Result<ParsedFeed, FeedApiError> {
     // Step 1: fetch the URL as-is.
-    let doc: FetchedDocument = fetch_url(&client, url).await?;
+    let doc: FetchedDocument = fetch_url(client, url).await?;
 
     let feed_url: String;
     let body: Vec<u8>;
@@ -76,7 +76,7 @@ async fn resolve_and_parse(url: &str) -> Result<ParsedFeed, FeedApiError> {
         log::info!("[feeds] auto-discovered feed URL: {discovered}");
 
         // Step 2b: fetch the discovered feed URL.
-        let feed_doc = fetch_url(&client, discovered.as_str()).await?;
+        let feed_doc = fetch_url(client, discovered.as_str()).await?;
         feed_url = feed_doc.final_url.clone();
         body = feed_doc.body;
     } else {
@@ -100,8 +100,8 @@ async fn resolve_and_parse(url: &str) -> Result<ParsedFeed, FeedApiError> {
 ///
 /// This does **not** persist anything to the database — call [`add_feed`] once
 /// the user confirms.
-pub async fn preview_feed(url: &str) -> Result<FeedPreview, FeedApiError> {
-    let parsed = resolve_and_parse(url).await?;
+pub async fn preview_feed(client: &Client, url: &str) -> Result<FeedPreview, FeedApiError> {
+    let parsed = resolve_and_parse(client, url).await?;
 
     Ok(FeedPreview {
         feed_url: parsed.url.clone(),
@@ -122,12 +122,13 @@ pub async fn preview_feed(url: &str) -> Result<FeedPreview, FeedApiError> {
 /// - [`FeedApiError::Pipeline`] for any fetch / parse / discovery failure.
 /// - [`FeedApiError::Db`] for any database error.
 pub async fn add_feed(
+    client: &Client,
     pool: &sqlx::SqlitePool,
     url: &str,
     category_id: i64,
     title_override: Option<&str>,
 ) -> Result<Feed, FeedApiError> {
-    let parsed = resolve_and_parse(url).await?;
+    let parsed = resolve_and_parse(client, url).await?;
 
     // Reject duplicates with a friendly error before hitting the DB constraint.
     if crate::db::feed::get_feed_by_url(pool, &parsed.url)
@@ -222,12 +223,22 @@ pub async fn delete(pool: &sqlx::SqlitePool, feed_id: i64) -> Result<(), FeedApi
 ///
 /// Returns the number of *new* articles inserted (duplicates are silently skipped
 /// via `INSERT OR IGNORE`).
-pub async fn refresh_feed(pool: &sqlx::SqlitePool, feed_id: i64) -> Result<usize, FeedApiError> {
+pub async fn refresh_feed(
+    client: &Client,
+    pool: &sqlx::SqlitePool,
+    feed_id: i64,
+) -> Result<usize, FeedApiError> {
     let feed = get_feed(pool, feed_id)
         .await?
         .ok_or_else(|| FeedApiError::Database(DbError::NotFound(format!("Feed {feed_id} not found"))))?;
 
-    let parsed = resolve_and_parse(&feed.url).await?;
+    let parsed = match resolve_and_parse(client, &feed.url).await {
+        Ok(p) => p,
+        Err(e) => {
+            let _ = set_feed_error(pool, feed_id, &e.to_string()).await;
+            return Err(e);
+        }
+    };
 
     let now = crate::util::time::now_rfc3339();
 

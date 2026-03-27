@@ -24,9 +24,51 @@
 //! at module level break the WASM build because the macro expansion still
 //! resolves identifiers before applying the cfg.  The solution is to inline
 //! all server-only logic directly inside the `#[server]` body.
+//!
+//! # Boilerplate macros
+//!
+//! `extract_pool!` and `extract_client!` encapsulate the repeated Axum
+//! Extension extraction pattern.  They expand to a block expression that
+//! resolves and unwraps the value, returning a `ServerFnError` on failure.
+//! Because they only expand inside `#[server]` bodies (which are already
+//! gated to the server build), they can safely reference server-only types.
 
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Boilerplate-reduction macros
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Extract `sqlx::SqlitePool` from the Axum `Extension` layer.
+///
+/// Expands to a block expression that evaluates to the `SqlitePool`.
+/// Returns a `ServerFnError` if the extension is not present.
+macro_rules! extract_pool {
+    () => {{
+        use axum::Extension;
+        use dioxus_fullstack_core::FullstackContext;
+        FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
+            .await
+            .map(|ext| ext.0)
+            .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?
+    }};
+}
+
+/// Extract the shared `reqwest::Client` from the Axum `Extension` layer.
+///
+/// Expands to a block expression that evaluates to the `reqwest::Client`.
+/// Returns a `ServerFnError` if the extension is not present.
+macro_rules! extract_client {
+    () => {{
+        use axum::Extension;
+        use dioxus_fullstack_core::FullstackContext;
+        FullstackContext::extract::<Extension<reqwest::Client>, _>()
+            .await
+            .map(|ext| ext.0)
+            .map_err(|e| ServerFnError::new(format!("Failed to extract HTTP client: {e}")))?
+    }};
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Shared data-transfer types
@@ -51,6 +93,8 @@ pub struct FeedDto {
     pub category_id: i64,
     pub last_fetched: String,
     pub unread_count: i64,
+    /// `Some(msg)` when the last refresh attempt failed; `None` on success.
+    pub last_error: Option<String>,
 }
 
 /// An article as seen by the frontend — includes precomputed display fields.
@@ -93,20 +137,13 @@ pub struct AddFeedResult {
 // list_categories
 // ─────────────────────────────────────────────────────────────────────────────
 
-
 /// Return every category, sorted alphabetically, so the UI can populate the
 /// category picker in the Add Feed modal and the sidebar.
 #[server]
 pub async fn list_categories() -> Result<Vec<CategoryDto>, ServerFnError> {
-    use axum::Extension;
-    use dioxus_fullstack_core::FullstackContext;
-
     use crate::api::categories::list_categories as db_list;
 
-    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
-        .await
-        .map(|ext| ext.0)
-        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+    let pool = extract_pool!();
 
     let cats = db_list(&pool)
         .await
@@ -128,15 +165,9 @@ pub async fn list_categories() -> Result<Vec<CategoryDto>, ServerFnError> {
 /// Rename an existing category.
 #[server]
 pub async fn rename_category(id: i64, name: String) -> Result<CategoryDto, ServerFnError> {
-    use axum::Extension;
-    use dioxus_fullstack_core::FullstackContext;
-
     use crate::api::categories::rename_category as db_rename;
 
-    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
-        .await
-        .map(|ext| ext.0)
-        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+    let pool = extract_pool!();
 
     let cat = db_rename(&pool, id, &name)
         .await
@@ -155,15 +186,9 @@ pub async fn rename_category(id: i64, name: String) -> Result<CategoryDto, Serve
 /// Delete a category. Fails if the category still has feeds assigned to it.
 #[server]
 pub async fn delete_category(id: i64) -> Result<(), ServerFnError> {
-    use axum::Extension;
-    use dioxus_fullstack_core::FullstackContext;
-
     use crate::api::categories::delete_category as db_delete;
 
-    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
-        .await
-        .map(|ext| ext.0)
-        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+    let pool = extract_pool!();
 
     db_delete(&pool, id)
         .await
@@ -180,15 +205,9 @@ pub async fn delete_category(id: i64) -> Result<(), ServerFnError> {
 /// feed.
 #[server]
 pub async fn create_category(name: String) -> Result<CategoryDto, ServerFnError> {
-    use axum::Extension;
-    use dioxus_fullstack_core::FullstackContext;
-
     use crate::api::categories::create_category as db_create;
 
-    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
-        .await
-        .map(|ext| ext.0)
-        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+    let pool = extract_pool!();
 
     let cat = db_create(&pool, &name)
         .await
@@ -209,15 +228,9 @@ pub async fn create_category(name: String) -> Result<CategoryDto, ServerFnError>
 /// The sidebar calls this to populate the feeds tree.
 #[server]
 pub async fn list_feeds() -> Result<Vec<FeedDto>, ServerFnError> {
-    use axum::Extension;
-    use dioxus_fullstack_core::FullstackContext;
-
     use crate::db::feed::list_feeds_with_unread;
 
-    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
-        .await
-        .map(|ext| ext.0)
-        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+    let pool = extract_pool!();
 
     let feeds = list_feeds_with_unread(&pool)
         .await
@@ -232,6 +245,7 @@ pub async fn list_feeds() -> Result<Vec<FeedDto>, ServerFnError> {
             category_id: f.category_id,
             last_fetched: f.last_fetched,
             unread_count,
+            last_error: f.last_error,
         })
         .collect())
 }
@@ -255,16 +269,11 @@ pub async fn add_feed(
     category_id: Option<i64>,
     new_category_name: Option<String>,
 ) -> Result<AddFeedResult, ServerFnError> {
-    use axum::Extension;
-    use dioxus_fullstack_core::FullstackContext;
-
     use crate::api::categories::create_category as db_create_cat;
     use crate::api::feeds::add_feed as db_add_feed;
 
-    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
-        .await
-        .map(|ext| ext.0)
-        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+    let pool = extract_pool!();
+    let client = extract_client!();
 
     // Resolve (or create) the target category.
     let resolved_category_id: i64 = match new_category_name {
@@ -280,7 +289,7 @@ pub async fn add_feed(
     };
 
     // Run the full discover → fetch → parse → persist pipeline.
-    let feed = db_add_feed(&pool, &url, resolved_category_id, title.as_deref())
+    let feed = db_add_feed(&client, &pool, &url, resolved_category_id, title.as_deref())
         .await
         .map_err(|e| ServerFnError::new(e.to_string()))?;
 
@@ -300,6 +309,7 @@ pub async fn add_feed(
             category_id: feed.category_id,
             last_fetched: feed.last_fetched,
             unread_count: article_count,
+            last_error: feed.last_error,
         },
         article_count: article_count as usize,
     })
@@ -316,15 +326,9 @@ pub async fn update_feed(
     title: String,
     category_id: i64,
 ) -> Result<FeedDto, ServerFnError> {
-    use axum::Extension;
-    use dioxus_fullstack_core::FullstackContext;
-
     use crate::api::feeds::update as db_update;
 
-    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
-        .await
-        .map(|ext| ext.0)
-        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+    let pool = extract_pool!();
 
     let feed = db_update(&pool, feed_id, &title, category_id)
         .await
@@ -337,6 +341,7 @@ pub async fn update_feed(
         category_id: feed.category_id,
         last_fetched: feed.last_fetched,
         unread_count: 0,
+        last_error: feed.last_error,
     })
 }
 
@@ -347,15 +352,9 @@ pub async fn update_feed(
 /// Delete a feed and all its articles.
 #[server]
 pub async fn delete_feed(feed_id: i64) -> Result<(), ServerFnError> {
-    use axum::Extension;
-    use dioxus_fullstack_core::FullstackContext;
-
     use crate::api::feeds::delete as db_delete;
 
-    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
-        .await
-        .map(|ext| ext.0)
-        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+    let pool = extract_pool!();
 
     db_delete(&pool, feed_id)
         .await
@@ -372,17 +371,12 @@ pub async fn delete_feed(feed_id: i64) -> Result<(), ServerFnError> {
 /// Returns the number of newly inserted articles.
 #[server]
 pub async fn refresh_feed(feed_id: i64) -> Result<usize, ServerFnError> {
-    use axum::Extension;
-    use dioxus_fullstack_core::FullstackContext;
-
     use crate::api::feeds::refresh_feed as api_refresh;
 
-    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
-        .await
-        .map(|ext| ext.0)
-        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+    let pool = extract_pool!();
+    let client = extract_client!();
 
-    api_refresh(&pool, feed_id)
+    api_refresh(&client, &pool, feed_id)
         .await
         .map_err(|e| ServerFnError::new(e.to_string()))
 }
@@ -391,21 +385,21 @@ pub async fn refresh_feed(feed_id: i64) -> Result<usize, ServerFnError> {
 // refresh_all_feeds
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Re-fetch every subscribed feed and insert any new articles.
+/// Re-fetch every subscribed feed that has not previously errored and insert
+/// any new articles.
+///
+/// Feeds whose last refresh failed (i.e. `last_error IS NOT NULL`) are
+/// skipped — use [`refresh_feed`] to manually retry an individual broken feed,
+/// which will clear the error state on success.
 ///
 /// Returns the total number of newly inserted articles across all feeds.
 #[server]
 pub async fn refresh_all_feeds() -> Result<usize, ServerFnError> {
-    use axum::Extension;
-    use dioxus_fullstack_core::FullstackContext;
-
     use crate::api::feeds::refresh_feed as api_refresh;
     use crate::db::feed::list_feeds;
 
-    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
-        .await
-        .map(|ext| ext.0)
-        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+    let pool = extract_pool!();
+    let client = extract_client!();
 
     let feeds = list_feeds(&pool)
         .await
@@ -413,7 +407,16 @@ pub async fn refresh_all_feeds() -> Result<usize, ServerFnError> {
 
     let mut total = 0usize;
     for feed in feeds {
-        match api_refresh(&pool, feed.id).await {
+        if feed.last_error.is_some() {
+            log::debug!(
+                "[refresh_all] skipping '{}' — previous error: {}",
+                feed.title,
+                feed.last_error.as_deref().unwrap_or("")
+            );
+            continue;
+        }
+
+        match api_refresh(&client, &pool, feed.id).await {
             Ok(n) => total += n,
             Err(e) => log::warn!("[refresh_all] feed '{}' failed: {e}", feed.title),
         }
@@ -429,15 +432,9 @@ pub async fn refresh_all_feeds() -> Result<usize, ServerFnError> {
 /// Fetch a single article by its primary key. Returns `None` when not found.
 #[server]
 pub async fn get_article(id: i64) -> Result<Option<ArticleDto>, ServerFnError> {
-    use axum::Extension;
-    use dioxus_fullstack_core::FullstackContext;
-
     use crate::db::article::get_article_with_feed_title;
 
-    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
-        .await
-        .map(|ext| ext.0)
-        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+    let pool = extract_pool!();
 
     let row = get_article_with_feed_title(&pool, id)
         .await
@@ -465,7 +462,10 @@ pub async fn get_article(id: i64) -> Result<Option<ArticleDto>, ServerFnError> {
 // list_articles
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Return articles for the given selection, ordered newest-first.
+/// Number of articles returned per page by [`list_articles`].
+const PAGE_SIZE: i64 = 50;
+
+/// Return a page of articles for the given selection, ordered newest-first.
 ///
 /// The `selection` parameter is a simple string key:
 ///   - `"all"`          — every article across all feeds
@@ -473,19 +473,16 @@ pub async fn get_article(id: i64) -> Result<Option<ArticleDto>, ServerFnError> {
 ///   - `"feed:NNN"`     — articles for feed with id NNN
 ///   - `"category:NNN"` — articles for all feeds in category NNN
 ///
+/// `offset` is the zero-based starting position; pass `0` for the first page.
+/// The caller can detect the last page when `result.len() < PAGE_SIZE`.
+///
 /// Each [`ArticleDto`] includes the feed title (from a JOIN) and a precomputed
 /// human-readable `age` string so the client never has to touch timestamps.
 #[server]
-pub async fn list_articles(selection: String) -> Result<Vec<ArticleDto>, ServerFnError> {
-    use axum::Extension;
-    use dioxus_fullstack_core::FullstackContext;
-
+pub async fn list_articles(selection: String, offset: i64) -> Result<Vec<ArticleDto>, ServerFnError> {
     use crate::db::article::{ArticleSelection, list_articles_for_selection};
 
-    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
-        .await
-        .map(|ext| ext.0)
-        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+    let pool = extract_pool!();
 
     let sel = if selection == "all" {
         ArticleSelection::All
@@ -505,7 +502,7 @@ pub async fn list_articles(selection: String) -> Result<Vec<ArticleDto>, ServerF
         return Err(ServerFnError::new(format!("Unknown selection: {selection}")));
     };
 
-    let rows = list_articles_for_selection(&pool, sel)
+    let rows = list_articles_for_selection(&pool, sel, offset, PAGE_SIZE)
         .await
         .map_err(|e| ServerFnError::new(e.to_string()))?;
 
@@ -537,15 +534,9 @@ pub async fn list_articles(selection: String) -> Result<Vec<ArticleDto>, ServerF
 /// Toggle the `is_pinned` flag on an article. Returns the new pinned state.
 #[server]
 pub async fn toggle_article_pinned(id: i64) -> Result<bool, ServerFnError> {
-    use axum::Extension;
-    use dioxus_fullstack_core::FullstackContext;
-
     use crate::db::article::toggle_pinned;
 
-    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
-        .await
-        .map(|ext| ext.0)
-        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+    let pool = extract_pool!();
 
     toggle_pinned(&pool, id)
         .await
@@ -559,15 +550,9 @@ pub async fn toggle_article_pinned(id: i64) -> Result<bool, ServerFnError> {
 /// Mark an article as read.
 #[server]
 pub async fn mark_article_read(id: i64) -> Result<(), ServerFnError> {
-    use axum::Extension;
-    use dioxus_fullstack_core::FullstackContext;
-
     use crate::db::article::mark_article_read as db_mark_read;
 
-    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
-        .await
-        .map(|ext| ext.0)
-        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+    let pool = extract_pool!();
 
     db_mark_read(&pool, id, true)
         .await
@@ -581,13 +566,7 @@ pub async fn mark_article_read(id: i64) -> Result<(), ServerFnError> {
 /// Load the persisted user preferences (font, retention, show_read, theme).
 #[server]
 pub async fn get_settings() -> Result<SettingsDto, ServerFnError> {
-    use axum::Extension;
-    use dioxus_fullstack_core::FullstackContext;
-
-    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
-        .await
-        .map(|ext| ext.0)
-        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+    let pool = extract_pool!();
 
     let s = crate::db::settings::get(&pool)
         .await
@@ -613,13 +592,7 @@ pub async fn save_settings(
     show_read: bool,
     theme: Option<String>,
 ) -> Result<(), ServerFnError> {
-    use axum::Extension;
-    use dioxus_fullstack_core::FullstackContext;
-
-    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
-        .await
-        .map(|ext| ext.0)
-        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+    let pool = extract_pool!();
 
     crate::db::settings::upsert(&pool, &font, &retention, show_read, theme.as_deref())
         .await

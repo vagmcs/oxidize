@@ -36,7 +36,7 @@ pub fn ArticleList(
     let articles_future = use_resource(move || {
         let _ = feeds_refresh(); // re-run on feed changes
         let key = selection_key(&selection()); // reading the signal — reactive
-        async move { list_articles(key).await }
+        async move { list_articles(key, 0).await }
     });
 
     // Only needed for the Category header title; reuse the same refresh signal.

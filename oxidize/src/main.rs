@@ -82,13 +82,18 @@ fn main() {
 
             log::info!("Starting Oxidize server");
 
+            use crate::feed::fetch::build_client;
             use dioxus::prelude::{DioxusRouterExt, ServeConfig};
+
+            let client = build_client()
+                .map_err(|e| anyhow::anyhow!("Failed to build HTTP client: {e}"))?;
 
             let router = axum::Router::new()
                 .serve_dioxus_application(ServeConfig::new(), App)
-                // Expose the pool as an Axum Extension so #[server] fns can
-                // extract it with `Extension<SqlitePool>`.
-                .layer(axum::Extension(pool));
+                // Expose shared state as Axum Extensions so #[server] fns can
+                // extract them with `Extension<T>`.
+                .layer(axum::Extension(pool))
+                .layer(axum::Extension(client));
 
             Ok(router)
         }

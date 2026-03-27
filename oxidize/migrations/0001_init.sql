@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS feeds (
     url          TEXT    NOT NULL UNIQUE CHECK (url <> ''),
     title        TEXT    NOT NULL,
     category_id  INTEGER NOT NULL REFERENCES categories(id),
-    last_fetched TEXT    NOT NULL  -- RFC 3339 timestamp
+    last_fetched TEXT    NOT NULL,  -- RFC 3339 timestamp
+    last_error   TEXT               -- NULL = last refresh succeeded; TEXT = error message
 );
 
 CREATE INDEX IF NOT EXISTS feeds_category_id ON feeds(category_id);
