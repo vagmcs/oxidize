@@ -3,6 +3,7 @@
 mod components;
 mod pages;
 mod server_fns;
+mod util;
 
 // Server-only modules — excluded from the WASM build because their
 // dependencies (tokio, sqlx, reqwest, etc.) do not compile for wasm32.

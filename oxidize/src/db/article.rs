@@ -4,6 +4,20 @@ use sqlx::SqlitePool;
 
 use crate::db::DbError;
 
+// ── Selection ─────────────────────────────────────────────────────────────────
+
+/// Selects which articles to return from [`list_articles_for_selection`].
+pub enum ArticleSelection {
+    /// Every article across all feeds.
+    All,
+    /// Only pinned (starred) articles.
+    Starred,
+    /// All articles belonging to a specific feed.
+    Feed(i64),
+    /// All articles belonging to every feed in a category.
+    Category(i64),
+}
+
 // ── Model ─────────────────────────────────────────────────────────────────────
 
 /// A single article / entry fetched from a feed.
@@ -308,6 +322,145 @@ pub async fn unread_count_for_category(
     .map_err(DbError::Sqlx)?;
 
     Ok(count)
+}
+
+// ── Joined queries (articles + feed title) ────────────────────────────────────
+
+/// An article row with the parent feed's title, returned by JOIN queries.
+pub struct ArticleWithFeedTitle {
+    pub id: i64,
+    pub feed_id: i64,
+    pub title: String,
+    pub link: String,
+    pub content: Option<String>,
+    pub author: Option<String>,
+    pub published_at: Option<String>,
+    pub is_read: bool,
+    pub is_pinned: bool,
+    pub feed_title: String,
+}
+
+/// Raw row for the articles + feeds JOIN — booleans stored as i64.
+#[derive(sqlx::FromRow)]
+struct ArticleWithFeedTitleRow {
+    id: i64,
+    feed_id: i64,
+    title: String,
+    link: String,
+    content: Option<String>,
+    author: Option<String>,
+    published_at: Option<String>,
+    is_read: i64,
+    is_pinned: i64,
+    feed_title: String,
+}
+
+impl From<ArticleWithFeedTitleRow> for ArticleWithFeedTitle {
+    fn from(r: ArticleWithFeedTitleRow) -> Self {
+        ArticleWithFeedTitle {
+            id: r.id,
+            feed_id: r.feed_id,
+            title: r.title,
+            link: r.link,
+            content: r.content,
+            author: r.author,
+            published_at: r.published_at,
+            is_read: r.is_read != 0,
+            is_pinned: r.is_pinned != 0,
+            feed_title: r.feed_title,
+        }
+    }
+}
+
+const ARTICLE_FEED_JOIN_BASE: &str = "
+    SELECT a.id, a.feed_id, a.title, a.link, a.content, a.author,
+           a.published_at, a.is_read, a.is_pinned, f.title AS feed_title
+    FROM   articles a
+    JOIN   feeds f ON a.feed_id = f.id";
+
+const ARTICLE_ORDER: &str = "ORDER BY a.published_at DESC, a.id DESC";
+
+/// Fetch a single article by primary key, joined with its feed's title.
+///
+/// Returns `None` when no article with that `id` exists.
+pub async fn get_article_with_feed_title(
+    pool: &SqlitePool,
+    id: i64,
+) -> Result<Option<ArticleWithFeedTitle>, DbError> {
+    let row = sqlx::query_as::<_, ArticleWithFeedTitleRow>(&format!(
+        "{ARTICLE_FEED_JOIN_BASE} WHERE a.id = ?"
+    ))
+    .bind(id)
+    .fetch_optional(pool)
+    .await
+    .map_err(DbError::Sqlx)?;
+
+    Ok(row.map(ArticleWithFeedTitle::from))
+}
+
+/// Fetch all articles matching `selection`, ordered newest-first, each
+/// joined with its feed's title.
+pub async fn list_articles_for_selection(
+    pool: &SqlitePool,
+    selection: ArticleSelection,
+) -> Result<Vec<ArticleWithFeedTitle>, DbError> {
+    let rows: Vec<ArticleWithFeedTitleRow> = match selection {
+        ArticleSelection::All => {
+            sqlx::query_as(&format!("{ARTICLE_FEED_JOIN_BASE} {ARTICLE_ORDER}"))
+                .fetch_all(pool)
+                .await
+                .map_err(DbError::Sqlx)?
+        }
+        ArticleSelection::Starred => {
+            sqlx::query_as(&format!(
+                "{ARTICLE_FEED_JOIN_BASE} WHERE a.is_pinned = 1 {ARTICLE_ORDER}"
+            ))
+            .fetch_all(pool)
+            .await
+            .map_err(DbError::Sqlx)?
+        }
+        ArticleSelection::Feed(feed_id) => {
+            sqlx::query_as(&format!(
+                "{ARTICLE_FEED_JOIN_BASE} WHERE a.feed_id = ? {ARTICLE_ORDER}"
+            ))
+            .bind(feed_id)
+            .fetch_all(pool)
+            .await
+            .map_err(DbError::Sqlx)?
+        }
+        ArticleSelection::Category(cat_id) => {
+            sqlx::query_as(&format!(
+                "{ARTICLE_FEED_JOIN_BASE} WHERE f.category_id = ? {ARTICLE_ORDER}"
+            ))
+            .bind(cat_id)
+            .fetch_all(pool)
+            .await
+            .map_err(DbError::Sqlx)?
+        }
+    };
+
+    Ok(rows.into_iter().map(ArticleWithFeedTitle::from).collect())
+}
+
+/// Toggle `is_pinned` on an article and return the new value.
+pub async fn toggle_pinned(pool: &SqlitePool, id: i64) -> Result<bool, DbError> {
+    let current: i64 = sqlx::query_scalar("SELECT is_pinned FROM articles WHERE id = ?")
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .map_err(DbError::Sqlx)?;
+
+    let new_value = if current == 0 { 1i64 } else { 0i64 };
+
+    sqlx::query("UPDATE articles SET is_pinned = ? WHERE id = ?")
+        .bind(new_value)
+        .bind(id)
+        .execute(pool)
+        .await
+        .map_err(DbError::Sqlx)?;
+
+    log::debug!("[article] toggled is_pinned={} for article {id}", new_value != 0);
+    Ok(new_value != 0)
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

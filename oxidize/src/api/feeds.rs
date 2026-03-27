@@ -138,17 +138,7 @@ pub async fn add_feed(
         return Err(FeedApiError::AlreadySubscribed(parsed.url));
     }
 
-    // RFC 3339 timestamp without external dependencies — std SystemTime suffices.
-    let now = {
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let secs = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
-        // Format as a minimal RFC 3339 UTC string: YYYY-MM-DDTHH:MM:SSZ
-        let (y, mo, d, h, mi, s) = epoch_secs_to_parts(secs);
-        format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{s:02}Z")
-    };
+    let now = crate::util::time::now_rfc3339();
 
     // Use the user-supplied title if provided, otherwise fall back to the feed's own title.
     let title = title_override
@@ -239,15 +229,7 @@ pub async fn refresh_feed(pool: &sqlx::SqlitePool, feed_id: i64) -> Result<usize
 
     let parsed = resolve_and_parse(&feed.url).await?;
 
-    let now = {
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let secs = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
-        let (y, mo, d, h, mi, s) = epoch_secs_to_parts(secs);
-        format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{s:02}Z")
-    };
+    let now = crate::util::time::now_rfc3339();
 
     let mut new_count = 0usize;
     for article in &parsed.articles {
@@ -281,59 +263,3 @@ pub async fn refresh_feed(pool: &sqlx::SqlitePool, feed_id: i64) -> Result<usize
     Ok(new_count)
 }
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-/// Convert Unix epoch seconds into (year, month, day, hour, minute, second).
-/// This is a minimal implementation sufficient for producing RFC 3339 timestamps
-/// without pulling in `chrono` or `time`.
-fn epoch_secs_to_parts(secs: u64) -> (u64, u64, u64, u64, u64, u64) {
-    let s = secs % 60;
-    let mins = secs / 60;
-    let mi = mins % 60;
-    let hours = mins / 60;
-    let h = hours % 24;
-    let days = hours / 24;
-
-    // Compute year from days since epoch (1970-01-01).
-    let mut year = 1970u64;
-    let mut remaining = days;
-    loop {
-        let days_in_year = if is_leap(year) { 366 } else { 365 };
-        if remaining < days_in_year {
-            break;
-        }
-        remaining -= days_in_year;
-        year += 1;
-    }
-
-    let leap = is_leap(year);
-    let month_days: [u64; 12] = [
-        31,
-        if leap { 29 } else { 28 },
-        31,
-        30,
-        31,
-        30,
-        31,
-        31,
-        30,
-        31,
-        30,
-        31,
-    ];
-    let mut month = 1u64;
-    for &md in &month_days {
-        if remaining < md {
-            break;
-        }
-        remaining -= md;
-        month += 1;
-    }
-    let day = remaining + 1;
-
-    (year, month, day, h, mi, s)
-}
-
-fn is_leap(year: u64) -> bool {
-    (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
-}
