@@ -10,6 +10,7 @@
 use crate::db::DbError;
 use crate::db::feed::{
     Feed, delete_feed, get_feed, insert_feed, list_feeds, move_feed_to_category, update_feed,
+    update_feed_last_fetched,
 };
 
 use crate::feed::discover::discover_feed_url;
@@ -225,6 +226,59 @@ pub async fn update(
 /// Delete a feed and all of its articles.
 pub async fn delete(pool: &sqlx::SqlitePool, feed_id: i64) -> Result<(), FeedApiError> {
     Ok(delete_feed(pool, feed_id).await?)
+}
+
+/// Re-fetch a feed's remote URL, parse any new articles, and update `last_fetched`.
+///
+/// Returns the number of *new* articles inserted (duplicates are silently skipped
+/// via `INSERT OR IGNORE`).
+pub async fn refresh_feed(pool: &sqlx::SqlitePool, feed_id: i64) -> Result<usize, FeedApiError> {
+    let feed = get_feed(pool, feed_id)
+        .await?
+        .ok_or_else(|| FeedApiError::Database(DbError::NotFound(format!("Feed {feed_id} not found"))))?;
+
+    let parsed = resolve_and_parse(&feed.url).await?;
+
+    let now = {
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let secs = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        let (y, mo, d, h, mi, s) = epoch_secs_to_parts(secs);
+        format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{s:02}Z")
+    };
+
+    let mut new_count = 0usize;
+    for article in &parsed.articles {
+        match crate::db::article::upsert_article(
+            pool,
+            feed.id,
+            &article.guid,
+            &article.title,
+            &article.link,
+            article.content.as_deref(),
+            article.author.as_deref(),
+            article.published_at.as_deref(),
+        )
+        .await
+        {
+            Ok(Some(_)) => new_count += 1,
+            Ok(None) => {}
+            Err(e) => {
+                log::warn!("[feeds] refresh: failed to insert article '{}': {e}", article.guid);
+            }
+        }
+    }
+
+    update_feed_last_fetched(pool, feed_id, &now).await?;
+
+    log::info!(
+        "[feeds] refreshed '{}' — {new_count} new article(s)",
+        feed.title,
+    );
+
+    Ok(new_count)
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

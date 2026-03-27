@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 
 use crate::pages::home::{FeedsRefresh, Selection};
-use crate::server_fns::{ArticleDto, CategoryDto, list_articles, list_categories, mark_article_read, toggle_article_pinned};
+use crate::server_fns::{ArticleDto, CategoryDto, list_articles, list_categories, mark_article_read, refresh_all_feeds, refresh_feed, toggle_article_pinned};
 
 fn selection_key(s: &Selection) -> String {
     match s {
@@ -76,6 +76,9 @@ pub fn ArticleList(
             .unwrap_or_else(|| "Feed".to_string()),
     };
 
+    let mut refreshing: Signal<bool> = use_signal(|| false);
+    let mut feeds_refresh_writer = use_context::<FeedsRefresh>();
+
     rsx! {
         div {
             style: "width:{width}px; min-width:{width}px; height:100vh; overflow-y:auto; background:var(--bg); display:flex; flex-direction:column;",
@@ -87,16 +90,46 @@ pub fn ArticleList(
                     style: "font-size:11px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-muted);",
                     "{header_title}"
                 }
-                {
-                    let eye_color = if show_read_now { "var(--text-muted)" } else { "var(--accent)" };
-                    let eye_title = if show_read_now { "Hide read articles" } else { "Show read articles" };
-                    let eye_class = if show_read_now { "ph ph-eye" } else { "ph ph-eye-slash" };
-                    rsx! {
-                        button {
-                            title: "{eye_title}",
-                            style: "background:transparent; border:none; cursor:pointer; font-size:14px; color:{eye_color}; padding:2px 4px; line-height:1;",
-                            onclick: move |_| show_read.set(!show_read()),
-                            i { class: "{eye_class}" }
+                div {
+                    style: "display:flex; align-items:center; gap:2px;",
+                    {
+                        let refresh_color = if refreshing() { "var(--accent)" } else { "var(--text-muted)" };
+                        let refresh_title = if refreshing() { "Refreshing…" } else { "Refresh feed" };
+                        let current_selection = selection();
+                        rsx! {
+                            button {
+                                title: "{refresh_title}",
+                                disabled: refreshing(),
+                                style: "background:transparent; border:none; cursor:pointer; font-size:14px; color:{refresh_color}; padding:2px 4px; line-height:1;",
+                                onclick: move |_| {
+                                    let sel = current_selection.clone();
+                                    spawn(async move {
+                                        refreshing.set(true);
+                                        let result = match &sel {
+                                            Selection::Feed(id) => refresh_feed(*id).await.map(|_| ()),
+                                            _ => refresh_all_feeds().await.map(|_| ()),
+                                        };
+                                        refreshing.set(false);
+                                        if result.is_ok() {
+                                            feeds_refresh_writer += 1;
+                                        }
+                                    });
+                                },
+                                i { class: "ph ph-arrows-clockwise" }
+                            }
+                        }
+                    }
+                    {
+                        let eye_color = if show_read_now { "var(--text-muted)" } else { "var(--accent)" };
+                        let eye_title = if show_read_now { "Hide read articles" } else { "Show read articles" };
+                        let eye_class = if show_read_now { "ph ph-eye" } else { "ph ph-eye-slash" };
+                        rsx! {
+                            button {
+                                title: "{eye_title}",
+                                style: "background:transparent; border:none; cursor:pointer; font-size:14px; color:{eye_color}; padding:2px 4px; line-height:1;",
+                                onclick: move |_| show_read.set(!show_read()),
+                                i { class: "{eye_class}" }
+                            }
                         }
                     }
                 }

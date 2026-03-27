@@ -363,6 +363,66 @@ pub async fn delete_feed(feed_id: i64) -> Result<(), ServerFnError> {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// refresh_feed
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Re-fetch a single feed's remote URL, insert any new articles, and update
+/// its `last_fetched` timestamp.
+///
+/// Returns the number of newly inserted articles.
+#[server]
+pub async fn refresh_feed(feed_id: i64) -> Result<usize, ServerFnError> {
+    use axum::Extension;
+    use dioxus_fullstack_core::FullstackContext;
+
+    use crate::api::feeds::refresh_feed as api_refresh;
+
+    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
+        .await
+        .map(|ext| ext.0)
+        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+
+    api_refresh(&pool, feed_id)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// refresh_all_feeds
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Re-fetch every subscribed feed and insert any new articles.
+///
+/// Returns the total number of newly inserted articles across all feeds.
+#[server]
+pub async fn refresh_all_feeds() -> Result<usize, ServerFnError> {
+    use axum::Extension;
+    use dioxus_fullstack_core::FullstackContext;
+
+    use crate::api::feeds::refresh_feed as api_refresh;
+    use crate::db::feed::list_feeds;
+
+    let pool = FullstackContext::extract::<Extension<sqlx::SqlitePool>, _>()
+        .await
+        .map(|ext| ext.0)
+        .map_err(|e| ServerFnError::new(format!("Failed to extract database pool: {e}")))?;
+
+    let feeds = list_feeds(&pool)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))?;
+
+    let mut total = 0usize;
+    for feed in feeds {
+        match api_refresh(&pool, feed.id).await {
+            Ok(n) => total += n,
+            Err(e) => log::warn!("[refresh_all] feed '{}' failed: {e}", feed.title),
+        }
+    }
+
+    Ok(total)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // get_article
 // ─────────────────────────────────────────────────────────────────────────────
 
