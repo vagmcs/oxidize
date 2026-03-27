@@ -4,6 +4,25 @@ use sqlx::SqlitePool;
 
 use crate::db::DbError;
 
+/// Maximum number of bytes stored in the `content` column per article (512 KiB).
+///
+/// Content larger than this is silently truncated at a UTF-8 character boundary
+/// before being written to the database, preventing unbounded DB growth from
+/// feeds that embed large transcripts or raw HTML blobs.
+const MAX_CONTENT_BYTES: usize = 512 * 1024;
+
+/// Truncate `s` to at most `max_bytes` bytes, respecting UTF-8 character boundaries.
+fn truncate_to_char_boundary(s: &str, max_bytes: usize) -> &str {
+    if s.len() <= max_bytes {
+        return s;
+    }
+    let mut end = max_bytes;
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    &s[..end]
+}
+
 // ── Selection ─────────────────────────────────────────────────────────────────
 
 /// Selects which articles to return from [`list_articles_for_selection`].
@@ -92,6 +111,8 @@ pub async fn upsert_article(
     author: Option<&str>,
     published_at: Option<&str>,
 ) -> Result<Option<i64>, DbError> {
+    let content = content.map(|s| truncate_to_char_boundary(s, MAX_CONTENT_BYTES));
+
     let result = sqlx::query(
         "INSERT OR IGNORE INTO articles \
          (feed_id, guid, title, link, content, author, published_at, is_read, is_pinned) \

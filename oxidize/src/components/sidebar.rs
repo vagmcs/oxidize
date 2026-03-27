@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 
 use crate::pages::home::{FeedsRefresh, Selection};
-use crate::server_fns::{CategoryDto, FeedDto, list_categories, list_feeds};
+use crate::ui_api::{CategoryDto, FeedDto, list_categories, list_feeds};
 
 
 // ─────────────────────────────────────────────────────────────

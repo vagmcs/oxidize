@@ -392,11 +392,20 @@ pub async fn refresh_feed(feed_id: i64) -> Result<usize, ServerFnError> {
 /// skipped — use [`refresh_feed`] to manually retry an individual broken feed,
 /// which will clear the error state on success.
 ///
+/// Up to `REFRESH_CONCURRENCY` feeds are refreshed in parallel; a semaphore
+/// keeps the total number of in-flight HTTP requests bounded.
+///
 /// Returns the total number of newly inserted articles across all feeds.
 #[server]
 pub async fn refresh_all_feeds() -> Result<usize, ServerFnError> {
+    use std::sync::Arc;
+
     use crate::api::feeds::refresh_feed as api_refresh;
     use crate::db::feed::list_feeds;
+    use tokio::sync::Semaphore;
+    use tokio::task::JoinSet;
+
+    const REFRESH_CONCURRENCY: usize = 8;
 
     let pool = extract_pool!();
     let client = extract_client!();
@@ -405,7 +414,9 @@ pub async fn refresh_all_feeds() -> Result<usize, ServerFnError> {
         .await
         .map_err(|e| ServerFnError::new(e.to_string()))?;
 
-    let mut total = 0usize;
+    let semaphore = Arc::new(Semaphore::new(REFRESH_CONCURRENCY));
+    let mut join_set: JoinSet<(String, Result<usize, _>)> = JoinSet::new();
+
     for feed in feeds {
         if feed.last_error.is_some() {
             log::debug!(
@@ -416,9 +427,24 @@ pub async fn refresh_all_feeds() -> Result<usize, ServerFnError> {
             continue;
         }
 
-        match api_refresh(&client, &pool, feed.id).await {
-            Ok(n) => total += n,
-            Err(e) => log::warn!("[refresh_all] feed '{}' failed: {e}", feed.title),
+        let client = client.clone();
+        let pool = pool.clone();
+        let sem = semaphore.clone();
+        let feed_title = feed.title.clone();
+
+        join_set.spawn(async move {
+            let _permit = sem.acquire_owned().await.unwrap();
+            let result = api_refresh(&client, &pool, feed.id).await;
+            (feed_title, result)
+        });
+    }
+
+    let mut total = 0usize;
+    while let Some(res) = join_set.join_next().await {
+        match res {
+            Ok((title, Ok(n))) => total += n,
+            Ok((title, Err(e))) => log::warn!("[refresh_all] feed '{title}' failed: {e}"),
+            Err(e) => log::warn!("[refresh_all] task panicked: {e}"),
         }
     }
 

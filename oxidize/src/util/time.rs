@@ -2,7 +2,7 @@
 //!
 //! These helpers are compiled for both the server and the WASM client so that
 //! they can be referenced from inside `#[server]` function bodies without
-//! triggering the identifier-resolution issue described in `server_fns.rs`.
+//! triggering the identifier-resolution issue described in `ui_api.rs`.
 
 // ── Calendar helpers ──────────────────────────────────────────────────────────
 

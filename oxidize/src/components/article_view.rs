@@ -4,7 +4,7 @@ use dioxus::prelude::*;
 
 use crate::components::settings_modal::ReaderFont;
 use crate::pages::home::FeedsRefresh;
-use crate::server_fns::{ArticleDto, get_article, toggle_article_pinned};
+use crate::ui_api::{ArticleDto, get_article, toggle_article_pinned};
 
 /// Convert a string to uppercase following Greek typographic conventions:
 /// accented and diaeresis-marked characters lose their diacritics when

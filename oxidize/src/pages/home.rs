@@ -9,7 +9,7 @@ use crate::components::edit_category_modal::EditCategoryModal;
 use crate::components::edit_feed_modal::EditFeedModal;
 use crate::components::settings_modal::{ReaderFont, RetentionPolicy, SettingsModal};
 use crate::components::sidebar::Sidebar;
-use crate::server_fns::{CategoryDto, FeedDto, get_settings, save_settings};
+use crate::ui_api::{CategoryDto, FeedDto, get_settings, save_settings};
 
 // ─────────────────────────────────────────────────────────────
 // Selection state

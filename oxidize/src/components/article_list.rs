@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 
 use crate::pages::home::{FeedsRefresh, Selection};
-use crate::server_fns::{ArticleDto, CategoryDto, list_articles, list_categories, mark_article_read, refresh_all_feeds, refresh_feed, toggle_article_pinned};
+use crate::ui_api::{ArticleDto, CategoryDto, list_articles, list_categories, mark_article_read, refresh_all_feeds, refresh_feed, toggle_article_pinned};
 
 fn selection_key(s: &Selection) -> String {
     match s {

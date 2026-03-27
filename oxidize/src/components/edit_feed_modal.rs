@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use crate::server_fns::{
+use crate::ui_api::{
     CategoryDto, FeedDto, create_category, delete_feed, list_categories, update_feed,
 };
 

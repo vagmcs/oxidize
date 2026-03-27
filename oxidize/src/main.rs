@@ -2,7 +2,7 @@
 
 mod components;
 mod pages;
-mod server_fns;
+mod ui_api;
 mod util;
 
 // Server-only modules — excluded from the WASM build because their
@@ -48,14 +48,16 @@ fn main() {
     use std::env;
 
     // ── Logging ───────────────────────────────────────────────────────────────
-    // Set RUST_LOG before env_logger initialises so our default takes effect.
-    if env::var("RUST_LOG").is_err() {
-        // SAFETY: single-threaded; no workers have been spawned yet.
-        unsafe {
-            env::set_var("RUST_LOG", "oxidize=info,warn");
-        }
-    }
-    env_logger::init();
+    // Initialise our tracing subscriber before dioxus::serve so that ours
+    // takes precedence. The env-filter honours RUST_LOG when set; "warn" is
+    // the fallback. `tracing_subscriber` also bridges `log::*` macros via its
+    // built-in log-compatibility layer, so existing log:: calls keep working.
+    use tracing_subscriber::EnvFilter;
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("warn")),
+        )
+        .init();
 
     // ── Database path ─────────────────────────────────────────────────────────
     let db_path = env::var("OXIDIZE_DB_PATH").unwrap_or_else(|_| "oxidize.db".to_string());

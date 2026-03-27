@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use crate::server_fns::{CategoryDto, delete_category, rename_category};
+use crate::ui_api::{CategoryDto, delete_category, rename_category};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ModalState
