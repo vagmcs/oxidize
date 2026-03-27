@@ -145,11 +145,32 @@ pub fn App() -> Element {
 
     rsx! {
         document::Link { rel: "stylesheet", href: asset!("/assets/style.css") }
-        document::Link { rel: "stylesheet", href: "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" }
-        document::Script { src: "https://unpkg.com/@phosphor-icons/web@2.1.1/src/index.js" }
-        document::Script { src: "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" }
-        document::Script { src: "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" }
-        document::Script { src: "https://unpkg.com/@highlightjs/cdn-assets@11.10.0/highlight.min.js" }
+        document::Link {
+            rel: "stylesheet",
+            href: "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css",
+            integrity: "sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+",
+            crossorigin: "anonymous",
+        }
+        document::Script {
+            src: "https://unpkg.com/@phosphor-icons/web@2.1.1/src/index.js",
+            integrity: "sha384-cPFV+/abYd3INVFHPmSKpBmcnH+Q+bTZW7dv/EiuShUNPkHyFmRF8PsL7Ibfvunk",
+            crossorigin: "anonymous",
+        }
+        document::Script {
+            src: "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js",
+            integrity: "sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg",
+            crossorigin: "anonymous",
+        }
+        document::Script {
+            src: "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js",
+            integrity: "sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk",
+            crossorigin: "anonymous",
+        }
+        document::Script {
+            src: "https://unpkg.com/@highlightjs/cdn-assets@11.10.0/highlight.min.js",
+            integrity: "sha384-GdEWAbCjn+ghjX0gLx7/N1hyTVmPAjdC2OvoAA0RyNcAOhqwtT8qnbCxWle2+uJX",
+            crossorigin: "anonymous",
+        }
         document::Script { src: asset!("/assets/prose-links.js") }
         document::Script { src: asset!("/assets/prose-render.js") }
 
