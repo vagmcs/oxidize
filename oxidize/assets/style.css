@@ -417,13 +417,16 @@ html:has(.dark) .modal-btn-add:hover:not(:disabled) {
 }
 .article-card-inner.active {
     background: #e8e6e1;
+    border-radius: 8px;
 }
 html:has(.dark) .article-card-inner.active {
     background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
 }
 @media (prefers-color-scheme: dark) {
     html:not(:has(.light)) .article-card-inner.active {
         background: rgba(255, 255, 255, 0.08);
+        border-radius: 8px;
     }
 }
 .article-card-inner:hover {

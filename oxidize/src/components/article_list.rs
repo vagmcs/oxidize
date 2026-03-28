@@ -168,7 +168,7 @@ fn ArticleCard(
 
             div {
                 class: "{card_class}",
-                style: "display:flex; align-items:flex-start; padding:12px 16px; gap:10px;",
+                style: "display:flex; align-items:flex-start; padding:12px 10px; margin:0 6px; gap:10px;",
 
 
                 div { style: "flex:1; min-width:0;",

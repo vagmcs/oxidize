@@ -72,7 +72,7 @@ pub fn Sidebar(
 
     rsx! {
         div {
-            style: "width:{width}px; min-width:{width}px; height:100vh; overflow-y:auto; background:var(--surface); display:flex; flex-direction:column;",
+            style: "width:{width}px; min-width:{width}px; height:100vh; overflow-y:auto; background:var(--bg); display:flex; flex-direction:column;",
 
             // App title row + theme toggle
             div {
