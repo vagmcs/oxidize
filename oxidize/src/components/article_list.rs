@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 
 use crate::pages::home::{FeedsRefresh, Selection};
-use crate::ui_api::{ArticleDto, CategoryDto, list_articles, list_categories, mark_article_read, toggle_article_pinned};
+use crate::ui_api::{ArticleDto, CategoryDto, list_articles, list_categories, toggle_article_pinned};
 use crate::util::text::to_display_uppercase;
 
 fn selection_key(s: &Selection) -> String {
@@ -90,8 +90,8 @@ pub fn ArticleList(
                 }
                 {
                     let eye_color = if show_read_now { "var(--text-muted)" } else { "var(--accent)" };
-                    let eye_title = if show_read_now { "Hide read articles" } else { "Show read articles" };
-                    let eye_class = if show_read_now { "ph ph-eye" } else { "ph ph-eye-slash" };
+                    let eye_title = if show_read_now { "Hide archived" } else { "Show archived" };
+                    let eye_class = if show_read_now { "ph-fill ph-archive" } else { "ph ph-archive" };
                     rsx! {
                         button {
                             title: "{eye_title}",
@@ -164,16 +164,7 @@ fn ArticleCard(
     rsx! {
         div {
             style: "position:relative; cursor:pointer;",
-            onclick: move |_| {
-                on_select.call(article_id);
-                if !article.is_read {
-                    spawn(async move {
-                        if mark_article_read(article_id).await.is_ok() {
-                            feeds_refresh += 1;
-                        }
-                    });
-                }
-            },
+            onclick: move |_| on_select.call(article_id),
 
             div {
                 class: "article-card-inner",

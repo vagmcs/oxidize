@@ -4,7 +4,7 @@ use dioxus::prelude::*;
 
 use crate::components::settings_modal::ReaderFont;
 use crate::pages::home::FeedsRefresh;
-use crate::ui_api::{ArticleDto, get_article, toggle_article_pinned};
+use crate::ui_api::{ArticleDto, get_article, mark_article_read, mark_article_unread, toggle_article_pinned};
 use crate::util::text::to_display_uppercase;
 
 // ─────────────────────────────────────────────────────────────
@@ -77,11 +77,15 @@ fn ReaderContent(article: ArticleDto, reader_font: ReaderFont) -> Element {
     let mut feeds_refresh = use_context::<FeedsRefresh>();
     let article_id = article.id;
     let mut pin_hovered = use_signal(|| false);
-
+    let mut archive_hovered = use_signal(|| false);
     let mut link_hovered = use_signal(|| false);
 
+    let is_archived = article.is_read;
     let pin_icon_class = if article.is_pinned { "ph-fill ph-push-pin" } else { "ph ph-push-pin" };
     let pin_color = if article.is_pinned ^ pin_hovered() { "var(--accent)" } else { "var(--text-muted)" };
+    let archive_icon_class = if is_archived { "ph-fill ph-archive" } else { "ph ph-archive" };
+    let archive_color = if is_archived ^ archive_hovered() { "var(--accent)" } else { "var(--text-muted)" };
+    let archive_title = if is_archived { "Unarchive" } else { "Archive" };
     let link_color = if link_hovered() { "var(--accent)" } else { "var(--text-muted)" };
     let star_title = if article.is_pinned { "Unpin article" } else { "Pin article" };
 
@@ -133,6 +137,23 @@ fn ReaderContent(article: ArticleDto, reader_font: ReaderFont) -> Element {
                     onmouseenter: move |_| link_hovered.set(true),
                     onmouseleave: move |_| link_hovered.set(false),
                     i { class: "ph ph-arrow-square-out", style: "font-size:22px;" }
+                }
+                span {
+                    style: "font-size:22px; color:{archive_color}; cursor:pointer; flex-shrink:0; margin-top:4px; user-select:none; line-height:1; transition:color 150ms ease;",
+                    title: "{archive_title}",
+                    onmouseenter: move |_| archive_hovered.set(true),
+                    onmouseleave: move |_| archive_hovered.set(false),
+                    onclick: move |_| {
+                        spawn(async move {
+                            let ok = if is_archived {
+                                mark_article_unread(article_id).await.is_ok()
+                            } else {
+                                mark_article_read(article_id).await.is_ok()
+                            };
+                            if ok { feeds_refresh += 1; }
+                        });
+                    },
+                    i { class: "{archive_icon_class}", style: "font-size:22px;" }
                 }
                 span {
                     style: "font-size:22px; color:{pin_color}; cursor:pointer; flex-shrink:0; margin-top:4px; user-select:none; line-height:1; transition:color 150ms ease;",

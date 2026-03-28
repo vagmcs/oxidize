@@ -599,7 +599,7 @@ pub async fn toggle_article_pinned(id: i64) -> Result<bool, ServerFnError> {
 // mark_article_read
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Mark an article as read.
+/// Mark an article as read (archived).
 #[server]
 pub async fn mark_article_read(id: i64) -> Result<(), ServerFnError> {
     use crate::db::article::mark_article_read as db_mark_read;
@@ -607,6 +607,22 @@ pub async fn mark_article_read(id: i64) -> Result<(), ServerFnError> {
     let pool = extract_pool!();
 
     db_mark_read(&pool, id, true)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// mark_article_unread
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Mark an article as unread (unarchive).
+#[server]
+pub async fn mark_article_unread(id: i64) -> Result<(), ServerFnError> {
+    use crate::db::article::mark_article_read as db_mark_read;
+
+    let pool = extract_pool!();
+
+    db_mark_read(&pool, id, false)
         .await
         .map_err(|e| ServerFnError::new(e.to_string()))
 }
