@@ -99,22 +99,10 @@ textarea {
 
 /* ── Scrollbars ─────────────────────────────────────────────── */
 ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-}
-::-webkit-scrollbar-track {
-    background: transparent;
-}
-::-webkit-scrollbar-thumb {
-    background: var(--text-muted);
-    border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-    background: var(--text-secondary);
+    display: none;
 }
 * {
-    scrollbar-width: thin;
-    scrollbar-color: var(--text-muted) transparent;
+    scrollbar-width: none;
 }
 
 /* ── Selection ──────────────────────────────────────────────── */
@@ -362,6 +350,7 @@ input:focus {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
+    line-clamp: 2;
 }
 
 .prose {
@@ -614,6 +603,7 @@ input:focus {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
+    line-clamp: 2;
     line-height: 1.3;
 }
 
