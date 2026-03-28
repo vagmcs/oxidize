@@ -4,6 +4,7 @@ use dioxus::prelude::*;
 
 use crate::pages::home::{FeedsRefresh, Selection};
 use crate::ui_api::{ArticleDto, CategoryDto, list_articles, list_categories, mark_article_read, toggle_article_pinned};
+use crate::util::text::to_display_uppercase;
 
 fn selection_key(s: &Selection) -> String {
     match s {
@@ -62,7 +63,7 @@ pub fn ArticleList(
     // Derive a human-readable header title.
     // For Feed selections, derive the name from the first loaded article's
     // feed_title to avoid an extra network call.
-    let header_title: String = match &selection() {
+    let header_title: String = to_display_uppercase(&match &selection() {
         Selection::All => "All Feeds".to_string(),
         Selection::Starred => "Pinned".to_string(),
         Selection::Category(cat_id) => categories
@@ -74,7 +75,7 @@ pub fn ArticleList(
             .first()
             .map(|a| a.feed_title.clone())
             .unwrap_or_else(|| "Feed".to_string()),
-    };
+    });
 
     rsx! {
         div {
@@ -84,7 +85,7 @@ pub fn ArticleList(
             div {
                 style: "padding:16px 16px 12px; position:sticky; top:0; background:var(--bg); z-index:1; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;",
                 span {
-                    style: "font-size:11px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-muted);",
+                    style: "font-size:11px; font-weight:600; letter-spacing:0.08em; color:var(--text-muted);",
                     "{header_title}"
                 }
                 {
