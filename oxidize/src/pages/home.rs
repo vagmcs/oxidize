@@ -151,7 +151,7 @@ pub fn App() -> Element {
     let is_dark = theme().unwrap_or(false);
 
     // Resizable column widths (px)
-    let mut list_width: Signal<f64> = use_signal(|| 340.0);
+    let mut list_width: Signal<f64> = use_signal(|| 240.0);
 
     // Drag state: which handle is active + last mouse X
     let mut dragging: Signal<Option<&'static str>> = use_signal(|| None); // "list"
@@ -244,7 +244,7 @@ pub fn App() -> Element {
                         let dx = evt.client_coordinates().x as f64 - drag_start_x();
                         match dragging() {
                             Some("list") => {
-                                let w = (drag_start_w() + dx).clamp(240.0, 500.0);
+                                let w = (drag_start_w() - dx).clamp(240.0, 500.0);
                                 list_width.set(w);
                             }
                             _ => {}
