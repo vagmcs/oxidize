@@ -95,11 +95,7 @@ pub fn ReaderPane(selected_article_id: Signal<Option<i64>>, reader_font: ReaderF
 fn ReaderEmpty() -> Element {
     rsx! {
         div {
-            style: "display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; gap:16px;",
-            span {
-                style: "font-size:14px; color:var(--text-muted);",
-                "Select an article to read"
-            }
+            style: "height:100%;",
         }
     }
 }

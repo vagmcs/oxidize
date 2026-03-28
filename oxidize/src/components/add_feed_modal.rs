@@ -100,14 +100,17 @@ pub fn AddFeedModal(on_close: EventHandler<()>, on_feed_added: EventHandler<()>)
         spawn(async move {
             let result = add_feed(url, title, category_id, new_cat).await;
             match result {
-                Ok(res) => {
+                Ok(crate::ui_api::AddFeedResult::Added { feed, article_count }) => {
                     modal_state.set(ModalState::Success {
-                        title: res.feed.title.clone(),
-                        article_count: res.article_count,
+                        title: feed.title.clone(),
+                        article_count,
                     });
                 }
-                Err(e) => {
-                    modal_state.set(ModalState::Error(e.to_string()));
+                Ok(crate::ui_api::AddFeedResult::AlreadySubscribed) => {
+                    modal_state.set(ModalState::Error("Feed already exists.".to_string()));
+                }
+                Err(_) => {
+                    modal_state.set(ModalState::Error("Invalid feed".to_string()));
                 }
             }
         });

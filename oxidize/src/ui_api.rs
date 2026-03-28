@@ -125,12 +125,13 @@ pub struct SettingsDto {
     pub theme: Option<String>,
 }
 
-/// The result of a successful `add_feed` call.
+/// The result of an `add_feed` call.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AddFeedResult {
-    pub feed: FeedDto,
-    /// Number of articles imported from the initial fetch.
-    pub article_count: usize,
+pub enum AddFeedResult {
+    /// Feed was successfully added.
+    Added { feed: FeedDto, article_count: usize },
+    /// The feed URL is already in the user's subscriptions.
+    AlreadySubscribed,
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -275,6 +276,22 @@ pub async fn add_feed(
     let pool = extract_pool!();
     let client = extract_client!();
 
+    // Check for an exact-URL duplicate before fetching — this way a feed that
+    // is temporarily unreachable still produces a meaningful error rather than
+    // a generic network error.
+    if crate::db::feed::get_feed_by_url(&pool, &url)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))?
+        .is_some()
+    {
+        return Ok(AddFeedResult::AlreadySubscribed);
+    }
+
+    // Validate the feed URL before touching the database.
+    crate::api::feeds::preview_feed(&client, &url)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))?;
+
     // Resolve (or create) the target category.
     let resolved_category_id: i64 = match new_category_name {
         Some(ref name) if !name.trim().is_empty() => {
@@ -289,9 +306,18 @@ pub async fn add_feed(
     };
 
     // Run the full discover → fetch → parse → persist pipeline.
-    let feed = db_add_feed(&client, &pool, &url, resolved_category_id, title.as_deref())
-        .await
-        .map_err(|e| ServerFnError::new(e.to_string()))?;
+    let feed = match db_add_feed(&client, &pool, &url, resolved_category_id, title.as_deref()).await {
+        Ok(f) => f,
+        Err(e) => {
+            use crate::api::feeds::FeedApiError;
+            return match e {
+                // Race condition: another request added the feed between our
+                // duplicate check above and the insert — treat it the same way.
+                FeedApiError::AlreadySubscribed(_) => Ok(AddFeedResult::AlreadySubscribed),
+                _ => Err(ServerFnError::new(e.to_string())),
+            };
+        }
+    };
 
     // Query the article count for this feed so the UI can report how many
     // articles were imported on the first fetch.
@@ -301,7 +327,7 @@ pub async fn add_feed(
         .await
         .unwrap_or(0);
 
-    Ok(AddFeedResult {
+    Ok(AddFeedResult::Added {
         feed: FeedDto {
             id: feed.id,
             url: feed.url,
