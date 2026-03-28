@@ -83,7 +83,7 @@ pub fn ArticleList(
 
             // Sticky header
             div {
-                style: "padding:16px 16px 12px; position:sticky; top:0; background:var(--bg); z-index:1; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;",
+                style: "padding:16px 16px 12px; position:sticky; top:0; background:var(--bg); z-index:1; display:flex; align-items:center; justify-content:space-between;",
                 span {
                     style: "font-size:11px; font-weight:600; letter-spacing:0.08em; color:var(--text-muted);",
                     "{header_title}"

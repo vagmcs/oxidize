@@ -431,13 +431,16 @@ html:has(.dark) .article-card-inner.active {
 }
 .article-card-inner:hover {
     background: rgba(0, 0, 0, 0.04) !important;
+    border-radius: 8px;
 }
 html:has(.dark) .article-card-inner:hover {
     background: rgba(255, 255, 255, 0.04) !important;
+    border-radius: 8px;
 }
 @media (prefers-color-scheme: dark) {
     html:not(:has(.light)) .article-card-inner:hover {
         background: rgba(255, 255, 255, 0.04) !important;
+        border-radius: 8px;
     }
 }
 

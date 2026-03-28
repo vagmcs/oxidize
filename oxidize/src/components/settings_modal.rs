@@ -204,7 +204,7 @@ pub fn SettingsModal(
 
                     span {
                         style: "font-size:13px; font-weight:600; color:var(--text-primary);",
-                        "Read Article Retention"
+                        "Retention"
                     }
 
                     div {

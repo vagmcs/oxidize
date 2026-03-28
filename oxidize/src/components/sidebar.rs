@@ -99,7 +99,7 @@ pub fn Sidebar(
                         title: "Settings",
                         class: "sidebar-icon-btn",
                         onclick: move |_| on_open_settings.call(()),
-                        i { class: "ph ph-gear" }
+                        i { class: "ph ph-sliders-horizontal" }
                     }
                 }
             }

@@ -213,15 +213,12 @@ pub fn App() -> Element {
                 on_open_settings: move |_: ()| show_settings_modal.set(true),
             }
 
-            ArticleList {
-                width: list_width(),
-                selection,
-                selected_article_id: selected_article_id(),
-                on_select_article: move |id: i64| selected_article_id.set(Some(id)),
-                show_read,
+            ReaderPane {
+                selected_article_id,
+                reader_font: reader_font(),
             }
 
-            // Handle between article list and reader
+            // Handle between reader and article list
             ResizeHandle {
                 is_dragging: dragging() == Some("list"),
                 onmousedown: move |x: f64| {
@@ -231,9 +228,12 @@ pub fn App() -> Element {
                 },
             }
 
-            ReaderPane {
-                selected_article_id,
-                reader_font: reader_font(),
+            ArticleList {
+                width: list_width(),
+                selection,
+                selected_article_id: selected_article_id(),
+                on_select_article: move |id: i64| selected_article_id.set(Some(id)),
+                show_read,
             }
 
             // Full-screen overlay that captures mousemove/mouseup during a drag
