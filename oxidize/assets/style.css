@@ -28,7 +28,7 @@ body {
     --text-primary: #1a1916;
     --text-secondary: #6b6860;
     --text-muted: #a09d97;
-    --accent: #d97706;
+    --accent: #1a1916;
     --code-bg: #f4f3f1;
     --quote-bar: #d1cec8;
     --prose-font: Georgia, "Times New Roman", serif;
@@ -72,7 +72,7 @@ html:has(.light) {
     --text-primary: #1a1916;
     --text-secondary: #6b6860;
     --text-muted: #a09d97;
-    --accent: #d97706;
+    --accent: #1a1916;
     --code-bg: #f4f3f1;
     --quote-bar: #d1cec8;
     --prose-font: Georgia, "Times New Roman", serif;
