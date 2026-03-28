@@ -120,12 +120,6 @@ pub fn EditFeedModal(
                 style: "position:relative; z-index:1001; background:var(--surface); border:1px solid var(--border); border-radius:16px; width:440px; padding:32px; display:flex; flex-direction:column; gap:20px; box-shadow:0 24px 64px rgba(0,0,0,0.45);",
                 onclick: move |evt| evt.stop_propagation(),
 
-                // ── Header ────────────────────────────────────
-                span {
-                    style: "font-size:17px; font-weight:600; color:var(--text-primary);",
-                    "Edit Feed"
-                }
-
                 // ── URL (read-only + copy) ────────────────────
                 div { style: "display:flex; align-items:center; gap:8px;",
                     input {
@@ -157,7 +151,7 @@ pub fn EditFeedModal(
                     label {
                         r#for: "edit-feed-title",
                         style: "font-size:12px; font-weight:500; color:var(--text-secondary);",
-                        "Title"
+                        "Name"
                     }
                     input {
                         id: "edit-feed-title",
@@ -227,7 +221,7 @@ pub fn EditFeedModal(
                                             class: "{new_pill_class}",
                                             disabled: is_busy,
                                             onclick: move |_| cat_choice.set(CategoryChoice::New),
-                                            "+ New category"
+                                            "New category"
                                         }
                                     }
                                 }
@@ -283,7 +277,7 @@ pub fn EditFeedModal(
                             "Cancel"
                         }
                         button {
-                            class: "modal-btn-save",
+                            class: "modal-btn-add",
                             disabled: is_busy,
                             onclick: handle_save,
                             if matches!(modal_state(), ModalState::Saving) { "Saving…" } else { "Save" }

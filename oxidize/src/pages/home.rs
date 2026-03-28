@@ -135,11 +135,10 @@ pub fn App() -> Element {
     let is_dark = theme().unwrap_or(false);
 
     // Resizable column widths (px)
-    let mut sidebar_width: Signal<f64> = use_signal(|| 240.0);
     let mut list_width: Signal<f64> = use_signal(|| 340.0);
 
     // Drag state: which handle is active + last mouse X
-    let mut dragging: Signal<Option<&'static str>> = use_signal(|| None); // "sidebar" | "list"
+    let mut dragging: Signal<Option<&'static str>> = use_signal(|| None); // "list"
     let mut drag_start_x: Signal<f64> = use_signal(|| 0.0);
     let mut drag_start_w: Signal<f64> = use_signal(|| 0.0);
 
@@ -179,7 +178,7 @@ pub fn App() -> Element {
             style: "display:flex; height:100vh; background:var(--bg); color:var(--text-primary); overflow:hidden; position:relative; --prose-font:{reader_font().css_value()};",
 
             Sidebar {
-                width: sidebar_width(),
+                width: 240.0,
                 selection: selection(),
                 is_dark,
                 on_select: move |sel: Selection| {
@@ -196,16 +195,6 @@ pub fn App() -> Element {
                     theme.set(Some(!currently_dark));
                 },
                 on_open_settings: move |_: ()| show_settings_modal.set(true),
-            }
-
-            // Handle between sidebar and article list
-            ResizeHandle {
-                is_dragging: dragging() == Some("sidebar"),
-                onmousedown: move |x: f64| {
-                    dragging.set(Some("sidebar"));
-                    drag_start_x.set(x);
-                    drag_start_w.set(sidebar_width());
-                },
             }
 
             ArticleList {
@@ -238,10 +227,6 @@ pub fn App() -> Element {
                     onmousemove: move |evt| {
                         let dx = evt.client_coordinates().x as f64 - drag_start_x();
                         match dragging() {
-                            Some("sidebar") => {
-                                let w = (drag_start_w() + dx).clamp(180.0, 340.0);
-                                sidebar_width.set(w);
-                            }
                             Some("list") => {
                                 let w = (drag_start_w() + dx).clamp(240.0, 500.0);
                                 list_width.set(w);

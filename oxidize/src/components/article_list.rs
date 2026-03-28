@@ -157,12 +157,11 @@ pub fn ArticleList(
                             }
                         }
 
-                        for (i, article) in articles.iter().enumerate() {
+                        for article in articles.iter() {
                             ArticleCard {
                                 key: "{article.id}",
                                 article: article.clone(),
                                 is_active: selected_article_id == Some(article.id),
-                                show_divider: i < articles.len() - 1,
                                 on_select: move |id: i64| on_select_article.call(id),
                             }
                         }
@@ -181,7 +180,6 @@ pub fn ArticleList(
 fn ArticleCard(
     article: ArticleDto,
     is_active: bool,
-    show_divider: bool,
     on_select: EventHandler<i64>,
 ) -> Element {
     let article_id = article.id;
@@ -251,9 +249,6 @@ fn ArticleCard(
                 }
             }
 
-            if show_divider {
-                div { style: "height:1px; background:var(--border); margin:0 16px;" }
-            }
         }
     }
 }

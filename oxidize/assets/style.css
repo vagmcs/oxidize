@@ -205,7 +205,7 @@ html:has(.dark) .nav-row:hover {
     padding: 8px 18px;
     border: 1px solid var(--accent);
     background: transparent;
-    color: var(--accent);
+    color: var(--text-primary);
     font-size: 13px;
     font-weight: 500;
     font-family: inherit;
@@ -317,13 +317,13 @@ html:has(.dark) .nav-row:hover {
 
 .cat-pill:hover {
     border-color: var(--accent);
-    color: var(--accent);
+    color: var(--text-primary);
 }
 
 .cat-pill.active {
-    background: var(--accent);
+    background: transparent;
     border-color: var(--accent);
-    color: #ffffff;
+    color: var(--text-primary);
 }
 
 .cat-pill.new-pill {
@@ -332,7 +332,7 @@ html:has(.dark) .nav-row:hover {
 
 .cat-pill.new-pill.active {
     background: transparent;
-    color: var(--accent);
+    color: var(--text-primary);
 }
 
 .new-cat-input {
@@ -366,7 +366,7 @@ html:has(.dark) .nav-row:hover {
 
 .resize-handle:hover::after,
 .resize-handle.dragging::after {
-    content: '';
+    content: "";
     position: absolute;
     top: 0;
     left: 50%;
@@ -558,44 +558,82 @@ input:focus {
 /* Light mode tokens */
 .hljs-keyword,
 .hljs-operator,
-.hljs-punctuation        { color: #7c3aed; }
+.hljs-punctuation {
+    color: #7c3aed;
+}
 .hljs-string,
 .hljs-template-string,
-.hljs-regexp             { color: #16a34a; }
+.hljs-regexp {
+    color: #16a34a;
+}
 .hljs-number,
-.hljs-literal            { color: #dc2626; }
-.hljs-comment            { color: #a09d97; font-style: italic; }
+.hljs-literal {
+    color: #dc2626;
+}
+.hljs-comment {
+    color: #a09d97;
+    font-style: italic;
+}
 .hljs-built_in,
 .hljs-class,
-.hljs-type               { color: #0369a1; }
+.hljs-type {
+    color: #0369a1;
+}
 .hljs-title,
 .hljs-title.function_,
-.hljs-attr               { color: #d97706; }
+.hljs-attr {
+    color: #d97706;
+}
 .hljs-variable,
-.hljs-name               { color: #1a1916; }
-.hljs-params             { color: #6b6860; }
-.hljs-meta               { color: #9ca3af; }
+.hljs-name {
+    color: #1a1916;
+}
+.hljs-params {
+    color: #6b6860;
+}
+.hljs-meta {
+    color: #9ca3af;
+}
 
 /* Dark mode tokens */
 .dark .hljs-keyword,
 .dark .hljs-operator,
-.dark .hljs-punctuation        { color: #c792ea; }
+.dark .hljs-punctuation {
+    color: #c792ea;
+}
 .dark .hljs-string,
 .dark .hljs-template-string,
-.dark .hljs-regexp             { color: #a5d6a7; }
+.dark .hljs-regexp {
+    color: #a5d6a7;
+}
 .dark .hljs-number,
-.dark .hljs-literal            { color: #f78c6c; }
-.dark .hljs-comment            { color: #546e7a; font-style: italic; }
+.dark .hljs-literal {
+    color: #f78c6c;
+}
+.dark .hljs-comment {
+    color: #546e7a;
+    font-style: italic;
+}
 .dark .hljs-built_in,
 .dark .hljs-class,
-.dark .hljs-type               { color: #82aaff; }
+.dark .hljs-type {
+    color: #82aaff;
+}
 .dark .hljs-title,
 .dark .hljs-title.function_,
-.dark .hljs-attr               { color: #007aff; }
+.dark .hljs-attr {
+    color: #007aff;
+}
 .dark .hljs-variable,
-.dark .hljs-name               { color: #f0f0f0; }
-.dark .hljs-params             { color: #999999; }
-.dark .hljs-meta               { color: #555555; }
+.dark .hljs-name {
+    color: #f0f0f0;
+}
+.dark .hljs-params {
+    color: #999999;
+}
+.dark .hljs-meta {
+    color: #555555;
+}
 
 /* KaTeX math rendering */
 .prose .katex-display {
@@ -618,7 +656,6 @@ input:focus {
     font-weight: 600;
     background: var(--code-bg);
 }
-
 
 /* ── Font option buttons (Settings modal) ───────────────────── */
 .font-option {
@@ -693,7 +730,10 @@ html:has(.dark) .font-option.active {
     font-weight: 500;
     border-radius: 8px;
     cursor: pointer;
-    transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+    transition:
+        border-color 150ms ease,
+        background 150ms ease,
+        color 150ms ease;
 }
 
 .retention-btn:hover {

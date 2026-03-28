@@ -134,12 +134,6 @@ pub fn AddFeedModal(on_close: EventHandler<()>, on_feed_added: EventHandler<()>)
                 style: "position:relative; z-index:1001; background:var(--surface); border:1px solid var(--border); border-radius:16px; width:440px; padding:32px; display:flex; flex-direction:column; gap:20px; box-shadow:0 24px 64px rgba(0,0,0,0.45);",
                 onclick: move |evt| evt.stop_propagation(),
 
-                // ── Title ─────────────────────────────────────
-                span {
-                    style: "font-size:17px; font-weight:600; color:var(--text-primary);",
-                    "Add Feed"
-                }
-
                 // ── Success state ─────────────────────────────
                 if let ModalState::Success { title, article_count } = modal_state() {
                     div {
@@ -199,7 +193,7 @@ pub fn AddFeedModal(on_close: EventHandler<()>, on_feed_added: EventHandler<()>)
                         label {
                             r#for: "feed-title",
                             style: "font-size:12px; font-weight:500; color:var(--text-secondary);",
-                            "Title (optional)"
+                            "Name (optional)"
                         }
                         input {
                             id: "feed-title",
@@ -270,7 +264,7 @@ pub fn AddFeedModal(on_close: EventHandler<()>, on_feed_added: EventHandler<()>)
                                                 class: "{new_pill_class}",
                                                 disabled: is_loading,
                                                 onclick: move |_| cat_choice.set(CategoryChoice::New),
-                                                "+ New category"
+                                                "New category"
                                             }
                                         }
                                     }

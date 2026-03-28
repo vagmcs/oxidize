@@ -20,7 +20,7 @@ pub fn nav_bg(active: bool) -> &'static str {
 
 pub fn nav_color(active: bool) -> &'static str {
     if active {
-        "var(--accent)"
+        "var(--text-primary)"
     } else {
         "var(--text-primary)"
     }
@@ -88,6 +88,12 @@ pub fn Sidebar(
                 div {
                     style: "display:flex; align-items:center; gap:4px;",
                     button {
+                        title: "Add Feed",
+                        class: "sidebar-icon-btn",
+                        onclick: move |_| on_add_feed.call(()),
+                        i { class: "ph ph-plus" }
+                    }
+                    button {
                         title: "{theme_title}",
                         class: "sidebar-icon-btn",
                         onclick: move |_| on_toggle_theme.call(()),
@@ -149,14 +155,6 @@ pub fn Sidebar(
                 }
             }
 
-            // Add Feed button
-            div { style: "padding:16px;",
-                button {
-                    class: "btn-add-feed",
-                    onclick: move |_| on_add_feed.call(()),
-                    "Add Feed"
-                }
-            }
         }
     }
 }
@@ -282,7 +280,7 @@ fn SidebarFeedRow(
     let edit_icon_opacity = if hovered() { "1" } else { "0" };
     let edit_icon_color = if edit_hovered() { "var(--text-primary)" } else { "var(--text-muted)" };
     let feed_color = if is_active {
-        "var(--accent)"
+        "var(--text-primary)"
     } else if feed.unread_count > 0 {
         "var(--text-primary)"
     } else {
