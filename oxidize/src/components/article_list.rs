@@ -26,7 +26,7 @@ pub fn ArticleList(
     // Passing the resolved value (Selection) would capture a stale key in the
     // closure and never re-run when the selection changes.
     selection: Signal<Selection>,
-    selected_article_id: Option<i64>,
+    selected_article_id: Signal<Option<i64>>,
     on_select_article: EventHandler<i64>,
     show_read: Signal<bool>,
 ) -> Element {
@@ -66,11 +66,14 @@ pub fn ArticleList(
     // Auto-select the first visible article when the list loads and nothing
     // is currently selected (e.g. after switching feed/category).
     use_effect(move || {
-        if selected_article_id.is_some() { return; }
         let show_r = show_read();
         if let Some(Ok(arts)) = &*articles_future.read() {
-            if let Some(first) = arts.iter().find(|a| show_r || !a.is_read || a.is_pinned) {
-                on_select_article.call(first.id);
+            // peek() — non-reactive, so this effect only re-runs when articles
+            // or show_read change, not when selected_article_id changes.
+            if selected_article_id.peek().is_none() {
+                if let Some(first) = arts.iter().find(|a| show_r || !a.is_read || a.is_pinned) {
+                    on_select_article.call(first.id);
+                }
             }
         }
     });
@@ -141,7 +144,7 @@ pub fn ArticleList(
                             ArticleCard {
                                 key: "{article.id}",
                                 article: article.clone(),
-                                is_active: selected_article_id == Some(article.id),
+                                is_active: selected_article_id() == Some(article.id),
                                 on_select: move |id: i64| on_select_article.call(id),
                             }
                         }

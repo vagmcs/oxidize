@@ -231,7 +231,7 @@ pub fn App() -> Element {
             ArticleList {
                 width: list_width(),
                 selection,
-                selected_article_id: selected_article_id(),
+                selected_article_id,
                 on_select_article: move |id: i64| selected_article_id.set(Some(id)),
                 show_read,
             }
