@@ -114,9 +114,11 @@ pub async fn upsert_article(
     let content = content.map(|s| truncate_to_char_boundary(s, MAX_CONTENT_BYTES));
 
     let result = sqlx::query(
-        "INSERT OR IGNORE INTO articles \
+        "INSERT INTO articles \
          (feed_id, guid, title, link, content, author, published_at, is_read, is_pinned) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0) \
+         ON CONFLICT(guid) DO UPDATE SET content = excluded.content \
+         WHERE articles.content IS NULL",
     )
     .bind(feed_id)
     .bind(guid)
