@@ -9,7 +9,7 @@ use crate::components::edit_category_modal::EditCategoryModal;
 use crate::components::edit_feed_modal::EditFeedModal;
 use crate::components::settings_modal::{ReaderFont, RetentionPolicy, SettingsModal};
 use crate::components::sidebar::Sidebar;
-use crate::ui_api::{CategoryDto, FeedDto, get_settings, save_settings};
+use crate::ui_api::{CategoryDto, FeedDto, get_settings, refresh_all_feeds, save_settings};
 
 // ─────────────────────────────────────────────────────────────
 // Selection state
@@ -129,6 +129,22 @@ pub fn App() -> Element {
                 let _ = save_settings(font, ret, show_r, theme_str).await;
             });
         }
+    });
+
+    // Auto-refresh: fetch all feeds on mount, then repeat every 15 minutes.
+    use_effect(move || {
+        let mut feeds_refresh = feeds_refresh;
+        spawn(async move {
+            loop {
+                if refresh_all_feeds().await.is_ok() {
+                    feeds_refresh += 1;
+                }
+                // Sleep 15 minutes between refreshes.
+                let _ = document::eval(
+                    "await new Promise(r => setTimeout(r, 900000))"
+                ).await;
+            }
+        });
     });
 
     // is_dark reflects whichever source (signal or OS default) is in effect.
