@@ -159,20 +159,6 @@ pub fn SettingsModal(
                 style: "position:relative; z-index:1001; background:var(--surface); border:1px solid var(--border); border-radius:16px; width:480px; padding:32px; display:flex; flex-direction:column; gap:24px; box-shadow:0 24px 64px rgba(0,0,0,0.45);",
                 onclick: move |evt| evt.stop_propagation(),
 
-                // Header
-                div {
-                    style: "display:flex; align-items:center; justify-content:space-between;",
-                    span {
-                        style: "font-size:17px; font-weight:600; color:var(--text-primary);",
-                        "Settings"
-                    }
-                    button {
-                        style: "background:transparent; border:none; cursor:pointer; font-size:18px; color:var(--text-muted); padding:2px 4px; line-height:1;",
-                        onclick: move |_| on_close.call(()),
-                        i { class: "ph ph-x" }
-                    }
-                }
-
                 // Font picker section
                 div {
                     style: "display:flex; flex-direction:column; gap:14px;",
@@ -250,7 +236,7 @@ pub fn SettingsModal(
                 div {
                     style: "display:flex; justify-content:flex-end;",
                     button {
-                        class: "modal-btn-save",
+                        class: "modal-btn-add",
                         onclick: move |_| on_close.call(()),
                         "Done"
                     }

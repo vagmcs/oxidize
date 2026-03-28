@@ -685,16 +685,7 @@ input:focus {
 
 .font-option.active {
     border-color: var(--accent);
-    background: rgba(217, 119, 6, 0.08);
     color: var(--accent);
-}
-html:has(.dark) .font-option.active {
-    background: rgba(26, 132, 255, 0.1);
-}
-@media (prefers-color-scheme: dark) {
-    html:not(:has(.light)) .font-option.active {
-        background: rgba(26, 132, 255, 0.1);
-    }
 }
 
 .font-option .font-preview {
@@ -743,8 +734,7 @@ html:has(.dark) .font-option.active {
 
 .retention-btn.active {
     border-color: var(--accent);
-    background: var(--accent);
-    color: #ffffff;
+    color: var(--accent);
 }
 
 .font-group {
