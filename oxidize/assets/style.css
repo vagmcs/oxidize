@@ -228,6 +228,14 @@ html:has(.dark) .nav-row:hover {
     opacity: 0.5;
     cursor: default;
 }
+html:has(.dark) .modal-btn-add:hover:not(:disabled) {
+    color: #1a1a1a;
+}
+@media (prefers-color-scheme: dark) {
+    html:not(:has(.light)) .modal-btn-add:hover:not(:disabled) {
+        color: #1a1a1a;
+    }
+}
 
 .modal-btn-save {
     padding: 8px 18px;
