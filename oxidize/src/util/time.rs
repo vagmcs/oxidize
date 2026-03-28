@@ -4,14 +4,18 @@
 //! they can be referenced from inside `#[server]` function bodies without
 //! triggering the identifier-resolution issue described in `ui_api.rs`.
 
+// The functions here are called from server-only code paths; they appear unused
+// in the WASM compilation target even though they are genuinely used at runtime.
+#![allow(dead_code)]
+
 // ── Calendar helpers ──────────────────────────────────────────────────────────
 
-pub fn is_leap(y: u64) -> bool {
+fn is_leap(y: u64) -> bool {
     (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
 }
 
 /// Gregorian days elapsed since 1970-01-01 for the given calendar date.
-pub fn days_since_epoch(year: u64, month: u64, day: u64) -> u64 {
+fn days_since_epoch(year: u64, month: u64, day: u64) -> u64 {
     let mut days = 0u64;
     for y in 1970..year {
         days += if is_leap(y) { 366 } else { 365 };
@@ -19,7 +23,16 @@ pub fn days_since_epoch(year: u64, month: u64, day: u64) -> u64 {
     let month_days: [u64; 12] = [
         31,
         if is_leap(year) { 29 } else { 28 },
-        31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
     ];
     for &md in &month_days[..(month as usize - 1)] {
         days += md;
@@ -28,7 +41,7 @@ pub fn days_since_epoch(year: u64, month: u64, day: u64) -> u64 {
 }
 
 /// Decompose epoch seconds into `(year, month, day)`.
-pub fn ymd_from_epoch(secs: u64) -> (u64, u64, u64) {
+fn ymd_from_epoch(secs: u64) -> (u64, u64, u64) {
     let mut remaining = secs / 86400;
     let mut year = 1970u64;
     loop {
@@ -42,7 +55,16 @@ pub fn ymd_from_epoch(secs: u64) -> (u64, u64, u64) {
     let month_days: [u64; 12] = [
         31,
         if is_leap(year) { 29 } else { 28 },
-        31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
     ];
     let mut month = 1u64;
     for &md in &month_days {
@@ -56,7 +78,7 @@ pub fn ymd_from_epoch(secs: u64) -> (u64, u64, u64) {
 }
 
 /// Decompose epoch seconds into `(year, month, day, hour, minute, second)`.
-pub fn epoch_secs_to_parts(secs: u64) -> (u64, u64, u64, u64, u64, u64) {
+fn epoch_secs_to_parts(secs: u64) -> (u64, u64, u64, u64, u64, u64) {
     let s = secs % 60;
     let mins = secs / 60;
     let mi = mins % 60;
@@ -72,7 +94,7 @@ pub fn epoch_secs_to_parts(secs: u64) -> (u64, u64, u64, u64, u64, u64) {
 ///
 /// Handles the `Z` suffix and `±HH:MM` offsets; sub-second precision is
 /// truncated.
-pub fn parse_rfc3339(s: &str) -> Option<u64> {
+fn parse_rfc3339(s: &str) -> Option<u64> {
     let t = s.find('T')?;
     let date = &s[..t];
     let rest = &s[t + 1..];
@@ -163,8 +185,7 @@ pub fn format_age(published_at: Option<&str>) -> String {
         format!("{}d ago", diff / 86_400)
     } else {
         const MONTHS: [&str; 12] = [
-            "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
         ];
         let (pub_year, pub_month, pub_day) = ymd_from_epoch(pub_secs);
         let (now_year, _, _) = ymd_from_epoch(now);
