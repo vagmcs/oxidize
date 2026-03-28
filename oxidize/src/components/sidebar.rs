@@ -12,7 +12,7 @@ use crate::ui_api::{CategoryDto, FeedDto, list_categories, list_feeds};
 
 pub fn nav_bg(active: bool) -> &'static str {
     if active {
-        "rgba(217,119,6,0.08)"
+        "rgba(255,255,255,0.06)"
     } else {
         "transparent"
     }
@@ -82,20 +82,20 @@ pub fn Sidebar(
             div {
                 style: "padding:20px 16px 12px; display:flex; align-items:center; justify-content:space-between;",
                 span {
-                    style: "font-size:16px; font-weight:600; color:var(--accent); letter-spacing:0.15em; text-transform:uppercase;",
+                    style: "font-family:'UnifrakturMaguntia',serif; font-size:28px; font-weight:400; color:var(--text-primary); letter-spacing:0.05em;",
                     "Oxidize"
                 }
                 div {
                     style: "display:flex; align-items:center; gap:4px;",
                     button {
                         title: "{theme_title}",
-                        style: "background:transparent; border:none; cursor:pointer; font-size:15px; color:var(--text-muted); padding:2px 4px; line-height:1;",
+                        class: "sidebar-icon-btn",
                         onclick: move |_| on_toggle_theme.call(()),
                         i { class: "{theme_icon_class}" }
                     }
                     button {
                         title: "Settings",
-                        style: "background:transparent; border:none; cursor:pointer; font-size:15px; color:var(--text-muted); padding:2px 4px; line-height:1;",
+                        class: "sidebar-icon-btn",
                         onclick: move |_| on_open_settings.call(()),
                         i { class: "ph ph-gear" }
                     }
@@ -228,7 +228,7 @@ fn SidebarCategory(
             }
             if cat_unread > 0 {
                 span {
-                    style: "flex-shrink:0; font-size:10px; font-weight:600; color:var(--accent); background:rgba(217,119,6,0.12); border-radius:10px; padding:1px 6px; line-height:1.6; margin-right:2px;",
+                    style: "flex-shrink:0; font-size:10px; font-weight:600; color:var(--text-secondary); background:rgba(255,255,255,0.08); border-radius:10px; padding:1px 6px; line-height:1.6; margin-right:2px;",
                     "{cat_unread}"
                 }
             }

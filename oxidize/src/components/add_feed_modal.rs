@@ -326,7 +326,7 @@ pub fn AddFeedModal(on_close: EventHandler<()>, on_feed_added: EventHandler<()>)
                             "Cancel"
                         }
                         button {
-                            class: "modal-btn-save",
+                            class: "modal-btn-add",
                             disabled: is_loading,
                             onclick: handle_submit,
                             if is_loading { "Adding…" } else { "Add Feed" }
