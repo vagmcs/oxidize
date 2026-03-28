@@ -136,26 +136,35 @@ fn parse_entry(entry: &Entry, feed_url: &str) -> Option<ParsedArticle> {
                 .filter(|s| !s.is_empty())
         });
 
-    // ── media thumbnail ─────────────────────────────────────────────────────
-    // YouTube and other media feeds store the preview image in
-    // <media:thumbnail>, which feed-rs surfaces via entry.media[].thumbnails.
-    // If present, prepend an <img> to the article content so it renders in
-    // the reader pane.
-    let thumbnail_url = entry
-        .media
-        .iter()
-        .flat_map(|m| m.thumbnails.iter())
-        .map(|t| t.image.uri.as_str())
-        .find(|u| !u.is_empty());
+    // ── media embed ─────────────────────────────────────────────────────────
+    // For YouTube links, embed the video with an <iframe>.
+    // For other feeds with <media:thumbnail>, prepend a thumbnail image.
+    // The embed HTML is constructed after sanitisation so ammonia does not
+    // strip the <iframe>.
+    let media_prefix: Option<String> = if let Some(video_id) = extract_youtube_id(&link) {
+        Some(format!(
+            "<iframe src=\"https://www.youtube.com/embed/{video_id}\" \
+             style=\"width:100%;aspect-ratio:16/9;border:none;border-radius:8px;\" \
+             allowfullscreen \
+             allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; \
+                     gyroscope; picture-in-picture\">\
+             </iframe>"
+        ))
+    } else {
+        entry
+            .media
+            .iter()
+            .flat_map(|m| m.thumbnails.iter())
+            .map(|t| t.image.uri.as_str())
+            .find(|u| !u.is_empty())
+            .map(|url| format!("<img src=\"{url}\" alt=\"\">"))
+    };
 
-    let content = match thumbnail_url {
-        Some(url) => {
-            let img = format!("<img src=\"{url}\" alt=\"\">");
-            Some(match content {
-                Some(body) => format!("{img}<br>{body}"),
-                None => img,
-            })
-        }
+    let content = match media_prefix {
+        Some(prefix) => Some(match content {
+            Some(body) => format!("{prefix}<br>{body}"),
+            None => prefix,
+        }),
         None => content,
     };
 
@@ -186,6 +195,26 @@ fn parse_entry(entry: &Entry, feed_url: &str) -> Option<ParsedArticle> {
         author,
         published_at,
     })
+}
+
+/// Extract a YouTube video ID from a watch or short URL.
+/// Handles:
+///   https://www.youtube.com/watch?v=VIDEO_ID
+///   https://youtu.be/VIDEO_ID
+fn extract_youtube_id(url: &str) -> Option<&str> {
+    if let Some(rest) = url.strip_prefix("https://www.youtube.com/watch?v=")
+        .or_else(|| url.strip_prefix("http://www.youtube.com/watch?v="))
+    {
+        let id = rest.split('&').next().unwrap_or(rest);
+        if !id.is_empty() { return Some(id); }
+    }
+    if let Some(rest) = url.strip_prefix("https://youtu.be/")
+        .or_else(|| url.strip_prefix("http://youtu.be/"))
+    {
+        let id = rest.split('?').next().unwrap_or(rest);
+        if !id.is_empty() { return Some(id); }
+    }
+    None
 }
 
 /// Sanitise feed HTML before storage.
