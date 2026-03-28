@@ -29,6 +29,7 @@ body {
     --text-secondary: #6b6860;
     --text-muted: #a09d97;
     --accent: #1a1916;
+    --link-color: #1a84ff;
     --code-bg: #f4f3f1;
     --quote-bar: #d1cec8;
     --prose-font: Georgia, "Times New Roman", serif;
@@ -43,7 +44,8 @@ body {
         --text-primary: #e8e8e8;
         --text-secondary: #909090;
         --text-muted: #505050;
-        --accent: #1a84ff;
+        --accent: #e8e8e8;
+        --link-color: #1a84ff;
         --code-bg: #252525;
         --quote-bar: #3a3a3a;
         --prose-font: Georgia, "Times New Roman", serif;
@@ -58,7 +60,8 @@ html:has(.dark) {
     --text-primary: #e8e8e8;
     --text-secondary: #909090;
     --text-muted: #505050;
-    --accent: #1a84ff;
+    --accent: #e8e8e8;
+    --link-color: #1a84ff;
     --code-bg: #252525;
     --quote-bar: #3a3a3a;
     --prose-font: Georgia, "Times New Roman", serif;
@@ -73,6 +76,7 @@ html:has(.light) {
     --text-secondary: #6b6860;
     --text-muted: #a09d97;
     --accent: #1a1916;
+    --link-color: #1a84ff;
     --code-bg: #f4f3f1;
     --quote-bar: #d1cec8;
     --prose-font: Georgia, "Times New Roman", serif;
@@ -112,11 +116,11 @@ textarea {
     color: var(--text-primary);
 }
 html:has(.dark) ::selection {
-    background: rgba(26, 132, 255, 0.25);
+    background: rgba(255, 255, 255, 0.2);
 }
 @media (prefers-color-scheme: dark) {
     html:not(:has(.light)) ::selection {
-        background: rgba(26, 132, 255, 0.25);
+        background: rgba(255, 255, 255, 0.2);
     }
 }
 
@@ -437,13 +441,13 @@ input:focus {
 .prose a {
     color: inherit;
     text-decoration: underline;
-    text-decoration-color: var(--accent);
+    text-decoration-color: var(--link-color);
     text-decoration-thickness: 2px;
     text-underline-offset: 6px;
 }
 
 .prose a:hover {
-    text-decoration-color: var(--accent);
+    text-decoration-color: var(--link-color);
     opacity: 0.7;
 }
 
