@@ -136,6 +136,29 @@ fn parse_entry(entry: &Entry, feed_url: &str) -> Option<ParsedArticle> {
                 .filter(|s| !s.is_empty())
         });
 
+    // ── media thumbnail ─────────────────────────────────────────────────────
+    // YouTube and other media feeds store the preview image in
+    // <media:thumbnail>, which feed-rs surfaces via entry.media[].thumbnails.
+    // If present, prepend an <img> to the article content so it renders in
+    // the reader pane.
+    let thumbnail_url = entry
+        .media
+        .iter()
+        .flat_map(|m| m.thumbnails.iter())
+        .map(|t| t.image.uri.as_str())
+        .find(|u| !u.is_empty());
+
+    let content = match thumbnail_url {
+        Some(url) => {
+            let img = format!("<img src=\"{url}\" alt=\"\">");
+            Some(match content {
+                Some(body) => format!("{img}<br>{body}"),
+                None => img,
+            })
+        }
+        None => content,
+    };
+
     // ── author ──────────────────────────────────────────────────────────────
     // Use the first listed author's name; fall back to their e-mail address.
     let author = entry
