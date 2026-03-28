@@ -63,6 +63,18 @@ pub fn ArticleList(
     // Derive a human-readable header title.
     // For Feed selections, derive the name from the first loaded article's
     // feed_title to avoid an extra network call.
+    // Auto-select the first visible article when the list loads and nothing
+    // is currently selected (e.g. after switching feed/category).
+    use_effect(move || {
+        if selected_article_id.is_some() { return; }
+        let show_r = show_read();
+        if let Some(Ok(arts)) = &*articles_future.read() {
+            if let Some(first) = arts.iter().find(|a| show_r || !a.is_read || a.is_pinned) {
+                on_select_article.call(first.id);
+            }
+        }
+    });
+
     let header_title: String = to_display_uppercase(&match &selection() {
         Selection::All => "All Feeds".to_string(),
         Selection::Starred => "Pinned".to_string(),
