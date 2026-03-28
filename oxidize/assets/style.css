@@ -30,6 +30,7 @@ body {
     --text-muted: #a09d97;
     --accent: #1a1916;
     --link-color: #1a84ff;
+    --active-bg: #e8e6e1;
     --code-bg: #f4f3f1;
     --quote-bar: #d1cec8;
     --prose-font: Georgia, "Times New Roman", serif;
@@ -46,6 +47,7 @@ body {
         --text-muted: #505050;
         --accent: #e8e8e8;
         --link-color: #1a84ff;
+        --active-bg: rgba(255, 255, 255, 0.06);
         --code-bg: #252525;
         --quote-bar: #3a3a3a;
         --prose-font: Georgia, "Times New Roman", serif;
@@ -62,6 +64,7 @@ html:has(.dark) {
     --text-muted: #505050;
     --accent: #e8e8e8;
     --link-color: #1a84ff;
+    --active-bg: rgba(255, 255, 255, 0.06);
     --code-bg: #252525;
     --quote-bar: #3a3a3a;
     --prose-font: Georgia, "Times New Roman", serif;
@@ -77,6 +80,7 @@ html:has(.light) {
     --text-muted: #a09d97;
     --accent: #1a1916;
     --link-color: #1a84ff;
+    --active-bg: #e8e6e1;
     --code-bg: #f4f3f1;
     --quote-bar: #d1cec8;
     --prose-font: Georgia, "Times New Roman", serif;
@@ -143,8 +147,19 @@ html:has(.dark) ::selection {
 .nav-row {
     transition: background 100ms ease;
 }
+.nav-row.active {
+    background: #e8e6e1;
+}
+html:has(.dark) .nav-row.active {
+    background: rgba(255, 255, 255, 0.08);
+}
+@media (prefers-color-scheme: dark) {
+    html:not(:has(.light)) .nav-row.active {
+        background: rgba(255, 255, 255, 0.08);
+    }
+}
 .nav-row:hover {
-    background: rgba(217, 119, 6, 0.04) !important;
+    background: rgba(0, 0, 0, 0.04) !important;
 }
 html:has(.dark) .nav-row:hover {
     background: rgba(255, 255, 255, 0.04) !important;
@@ -400,8 +415,19 @@ html:has(.dark) .modal-btn-add:hover:not(:disabled) {
 .article-card-inner {
     transition: background 100ms ease;
 }
+.article-card-inner.active {
+    background: #e8e6e1;
+}
+html:has(.dark) .article-card-inner.active {
+    background: rgba(255, 255, 255, 0.08);
+}
+@media (prefers-color-scheme: dark) {
+    html:not(:has(.light)) .article-card-inner.active {
+        background: rgba(255, 255, 255, 0.08);
+    }
+}
 .article-card-inner:hover {
-    background: rgba(217, 119, 6, 0.04) !important;
+    background: rgba(0, 0, 0, 0.04) !important;
 }
 html:has(.dark) .article-card-inner:hover {
     background: rgba(255, 255, 255, 0.04) !important;

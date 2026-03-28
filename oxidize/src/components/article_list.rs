@@ -153,10 +153,10 @@ fn ArticleCard(
     let article_id = article.id;
     let mut feeds_refresh = use_context::<FeedsRefresh>();
     let mut pin_hovered = use_signal(|| false);
-    let card_bg = if is_active {
-        "rgba(255,255,255,0.06)"
+    let card_class = if is_active {
+        "article-card-inner active"
     } else {
-        "transparent"
+        "article-card-inner"
     };
     let title_color = if !article.is_read { "var(--text-primary)" } else { "var(--text-muted)" };
     let title_weight = if !article.is_read { "600" } else { "400" };
@@ -167,8 +167,8 @@ fn ArticleCard(
             onclick: move |_| on_select.call(article_id),
 
             div {
-                class: "article-card-inner",
-                style: "display:flex; align-items:flex-start; padding:12px 16px; background:{card_bg}; gap:10px;",
+                class: "{card_class}",
+                style: "display:flex; align-items:flex-start; padding:12px 16px; gap:10px;",
 
 
                 div { style: "flex:1; min-width:0;",

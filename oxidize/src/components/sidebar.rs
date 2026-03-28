@@ -10,12 +10,8 @@ use crate::ui_api::{CategoryDto, FeedDto, list_categories, list_feeds};
 // Style helpers
 // ─────────────────────────────────────────────────────────────
 
-pub fn nav_bg(active: bool) -> &'static str {
-    if active {
-        "rgba(255,255,255,0.06)"
-    } else {
-        "transparent"
-    }
+pub fn nav_class(active: bool) -> &'static str {
+    if active { "nav-row active" } else { "nav-row" }
 }
 
 pub fn nav_color(active: bool) -> &'static str {
@@ -114,7 +110,8 @@ pub fn Sidebar(
                 // Starred
                 div {
                     class: "nav-row",
-                    style: "display:flex; align-items:center; gap:6px; padding:7px 16px; cursor:pointer; border-radius:6px; margin:0 6px; background:{nav_bg(is_pinned_active)};",
+                    class: "{nav_class(is_pinned_active)}",
+                    style: "display:flex; align-items:center; gap:6px; padding:7px 16px; cursor:pointer; border-radius:6px; margin:0 6px;",
                     onclick: move |_| on_select.call(Selection::Starred),
                     i { class: "ph ph-push-pin", style: "font-size:14px; color:{nav_color(is_pinned_active)};" }
                     span { style: "font-size:13px; font-weight:500; color:{nav_color(is_pinned_active)};", "Pinned" }
@@ -197,7 +194,8 @@ fn SidebarCategory(
         // Category header — clicking selects the whole category
         div {
             class: "nav-row",
-            style: "display:flex; align-items:center; justify-content:space-between; padding:6px 8px 6px 16px; cursor:pointer; user-select:none; border-radius:6px; margin:0 6px; background:{nav_bg(is_cat_active)};",
+            class: "{nav_class(is_cat_active)}",
+            style: "display:flex; align-items:center; justify-content:space-between; padding:6px 8px 6px 16px; cursor:pointer; user-select:none; border-radius:6px; margin:0 6px;",
             onclick: move |_| on_select.call(Selection::Category(cat_id)),
             onmouseenter: move |_| hovered.set(true),
             onmouseleave: move |_| hovered.set(false),
@@ -290,7 +288,8 @@ fn SidebarFeedRow(
     rsx! {
         div {
             class: "nav-row",
-            style: "display:flex; align-items:center; justify-content:space-between; padding:6px 8px 6px 32px; cursor:pointer; border-radius:6px; margin:0 6px; background:{nav_bg(is_active)};",
+            class: "{nav_class(is_active)}",
+            style: "display:flex; align-items:center; justify-content:space-between; padding:6px 8px 6px 32px; cursor:pointer; border-radius:6px; margin:0 6px;",
             onclick: move |_| on_select.call(Selection::Feed(feed_id)),
             onmouseenter: move |_| hovered.set(true),
             onmouseleave: move |_| hovered.set(false),
