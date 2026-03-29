@@ -105,8 +105,8 @@ pub fn ArticleList(
                 }
                 {
                     let eye_color = if show_read_now { "var(--text-muted)" } else { "var(--accent)" };
-                    let eye_title = if show_read_now { "Hide archived" } else { "Show archived" };
-                    let eye_class = if show_read_now { "ph-fill ph-archive" } else { "ph ph-archive" };
+                    let eye_title = if show_read_now { "Hide read" } else { "Show read" };
+                    let eye_class = if show_read_now { "ph-fill ph-check-circle" } else { "ph ph-check-circle" };
                     rsx! {
                         button {
                             title: "{eye_title}",

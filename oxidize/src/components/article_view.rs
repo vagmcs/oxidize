@@ -204,9 +204,9 @@ fn ReaderContent(article: ArticleDto, reader_font: ReaderFont) -> Element {
     let is_archived = article.is_read;
     let pin_icon_class = if article.is_pinned { "ph-fill ph-push-pin" } else { "ph ph-push-pin" };
     let pin_color = if article.is_pinned ^ pin_hovered() { "var(--accent)" } else { "var(--text-muted)" };
-    let archive_icon_class = if is_archived { "ph-fill ph-archive" } else { "ph ph-archive" };
+    let archive_icon_class = if is_archived { "ph-fill ph-check-circle" } else { "ph ph-check-circle" };
     let archive_color = if is_archived ^ archive_hovered() { "var(--accent)" } else { "var(--text-muted)" };
-    let archive_title = if is_archived { "Unarchive" } else { "Archive" };
+    let archive_title = if is_archived { "Mark as unread" } else { "Mark as read" };
     let link_color = if link_hovered() { "var(--accent)" } else { "var(--text-muted)" };
     let star_title = if article.is_pinned { "Unpin article" } else { "Pin article" };
 

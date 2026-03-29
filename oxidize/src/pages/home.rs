@@ -75,7 +75,6 @@ pub fn App() -> Element {
         let mut settings_loaded = settings_loaded;
         let mut reader_font = reader_font;
         let mut retention = retention;
-        let mut show_read = show_read;
         let mut theme = theme;
         spawn(async move {
             if settings_loaded.peek().to_owned() {
@@ -85,7 +84,6 @@ pub fn App() -> Element {
                 Ok(s) => {
                     reader_font.set(ReaderFont::from_key(&s.font));
                     retention.set(RetentionPolicy::from_key(&s.retention));
-                    show_read.set(s.show_read);
                     if let Some(ref t) = s.theme {
                         theme.set(Some(t == "dark"));
                     }
