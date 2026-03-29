@@ -5,7 +5,7 @@ use dioxus::prelude::*;
 use crate::components::search_modal::SearchBar;
 use crate::components::settings_modal::ReaderFont;
 use crate::pages::home::FeedsRefresh;
-use crate::ui_api::{ArticleDto, SearchResultDto, get_article, mark_article_read, mark_article_unread, search_articles, toggle_article_pinned};
+use crate::ui_api::{ArticleDto, SearchResultDto, export_article_markdown, get_article, mark_article_read, mark_article_unread, search_articles, toggle_article_pinned};
 use crate::util::text::to_display_uppercase;
 
 // ─────────────────────────────────────────────────────────────
@@ -200,12 +200,14 @@ fn ReaderContent(article: ArticleDto, reader_font: ReaderFont) -> Element {
     let mut pin_hovered = use_signal(|| false);
     let mut archive_hovered = use_signal(|| false);
     let mut link_hovered = use_signal(|| false);
+    let mut export_hovered = use_signal(|| false);
 
     let is_archived = article.is_read;
     let pin_icon_class = if article.is_pinned { "ph-fill ph-push-pin" } else { "ph ph-push-pin" };
     let pin_color = if article.is_pinned ^ pin_hovered() { "var(--accent)" } else { "var(--text-muted)" };
     let archive_icon_class = if is_archived { "ph-fill ph-check-circle" } else { "ph ph-check-circle" };
     let archive_color = if is_archived ^ archive_hovered() { "var(--accent)" } else { "var(--text-muted)" };
+    let export_color = if export_hovered() { "var(--accent)" } else { "var(--text-muted)" };
     let archive_title = if is_archived { "Mark as unread" } else { "Mark as read" };
     let link_color = if link_hovered() { "var(--accent)" } else { "var(--text-muted)" };
     let star_title = if article.is_pinned { "Unpin article" } else { "Pin article" };
@@ -224,6 +226,7 @@ fn ReaderContent(article: ArticleDto, reader_font: ReaderFont) -> Element {
         to_display_uppercase(&parts.join("  ·  "))
     };
 
+    let title_for_export = article.title.clone();
     let body = article.content.unwrap_or_default();
     let link = article.link.clone();
 
@@ -289,6 +292,34 @@ fn ReaderContent(article: ArticleDto, reader_font: ReaderFont) -> Element {
                         });
                     },
                     i { class: "{pin_icon_class}", style: "font-size:22px;" }
+                }
+                span {
+                    style: "font-size:22px; color:{export_color}; cursor:pointer; flex-shrink:0; margin-top:4px; user-select:none; line-height:1; transition:color 150ms ease;",
+                    title: "Export as Markdown",
+                    onmouseenter: move |_| export_hovered.set(true),
+                    onmouseleave: move |_| export_hovered.set(false),
+                    onclick: move |_| {
+                        let title = title_for_export.clone();
+                        spawn(async move {
+                            if let Ok(markdown) = export_article_markdown(article_id).await {
+                                let js_content = markdown
+                                    .replace('\\', "\\\\")
+                                    .replace('`', "\\`")
+                                    .replace("${", "\\${");
+                                let safe_title = title
+                                    .chars()
+                                    .map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' { c } else { '-' })
+                                    .collect::<String>();
+                                let js = format!(
+                                    "const b=new Blob([`{content}`],{{type:'text/markdown'}});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=`{filename}.md`;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(u);",
+                                    content = js_content,
+                                    filename = safe_title
+                                );
+                                let _ = document::eval(&js).await;
+                            }
+                        });
+                    },
+                    i { class: "ph ph-download-simple", style: "font-size:22px;" }
                 }
             }
 

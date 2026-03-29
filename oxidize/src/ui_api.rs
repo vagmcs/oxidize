@@ -671,6 +671,56 @@ pub async fn search_articles(query: String) -> Result<Vec<SearchResultDto>, Serv
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// export_article_markdown
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Convert an article to Markdown and return it as a string.
+///
+/// The output includes YAML frontmatter (title, source URL, author, date, feed)
+/// followed by the article body converted from HTML to Markdown via `htmd`.
+#[server]
+pub async fn export_article_markdown(id: i64) -> Result<String, ServerFnError> {
+    use crate::db::article::get_article_with_feed_title;
+
+    let pool = extract_pool!();
+
+    let row = get_article_with_feed_title(&pool, id)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))?
+        .ok_or_else(|| ServerFnError::new("Article not found"))?;
+
+    let mut md = String::new();
+
+    md.push_str("---\n");
+    md.push_str(&format!("title: \"{}\"\n", row.title.replace('"', "\\\"")));
+    md.push_str(&format!("source: {}\n", row.link));
+    if let Some(ref author) = row.author {
+        if !author.is_empty() {
+            md.push_str(&format!("author: {}\n", author));
+        }
+    }
+    if let Some(ref date) = row.published_at {
+        md.push_str(&format!("date: {}\n", &date[..10.min(date.len())]));
+    }
+    md.push_str(&format!("feed: \"{}\"\n", row.feed_title.replace('"', "\\\"")));
+    md.push_str("---\n\n");
+
+    md.push_str(&format!("# {}\n\n", row.title));
+
+    match row.content {
+        Some(ref html) => {
+            let body = htmd::convert(html).unwrap_or_else(|_| html.clone());
+            md.push_str(body.trim());
+        }
+        None => {
+            md.push_str(&format!("[No content available — read on the original site: {}]", row.link));
+        }
+    }
+
+    Ok(md)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // get_settings
 // ─────────────────────────────────────────────────────────────────────────────
 
