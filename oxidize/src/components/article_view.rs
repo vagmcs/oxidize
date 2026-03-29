@@ -2,9 +2,10 @@
 
 use dioxus::prelude::*;
 
+use crate::components::search_modal::SearchBar;
 use crate::components::settings_modal::ReaderFont;
 use crate::pages::home::FeedsRefresh;
-use crate::ui_api::{ArticleDto, get_article, mark_article_read, mark_article_unread, toggle_article_pinned};
+use crate::ui_api::{ArticleDto, SearchResultDto, get_article, mark_article_read, mark_article_unread, search_articles, toggle_article_pinned};
 use crate::util::text::to_display_uppercase;
 
 // ─────────────────────────────────────────────────────────────
@@ -12,7 +13,12 @@ use crate::util::text::to_display_uppercase;
 // ─────────────────────────────────────────────────────────────
 
 #[component]
-pub fn ReaderPane(selected_article_id: Signal<Option<i64>>, reader_font: ReaderFont) -> Element {
+pub fn ReaderPane(
+    selected_article_id: Signal<Option<i64>>,
+    reader_font: ReaderFont,
+    show_search: Signal<bool>,
+    on_search_select: EventHandler<i64>,
+) -> Element {
     let feeds_refresh = use_context::<FeedsRefresh>();
 
     let article_future = use_resource(move || async move {
@@ -33,23 +39,138 @@ pub fn ReaderPane(selected_article_id: Signal<Option<i64>>, reader_font: ReaderF
         });
     });
 
-    rsx! {
-        div {
-            id: "reader-pane",
-            style: "flex:1; height:100vh; overflow-y:auto; background:var(--bg);",
+    // Query owned here so results can be rendered outside the overflow-hidden
+    // animation wrapper as an overlay.
+    let mut search_query = use_signal(String::new);
+    let mut selected_idx: Signal<Option<usize>> = use_signal(|| None);
 
-            match &*article_future.read() {
-                // No article selected yet
-                None | Some(Ok(None)) => rsx! { ReaderEmpty {} },
-                Some(Ok(Some(article))) => rsx! {
-                    ReaderContent { key: "{article.id}", article: article.clone(), reader_font }
-                },
-                Some(Err(e)) => rsx! {
-                    div {
-                        style: "display:flex; align-items:center; justify-content:center; height:100%; font-size:13px; color:#ef4444;",
-                        "Error loading article: {e}"
+    // Reset selection whenever the query changes.
+    use_effect(move || {
+        let _ = search_query();
+        selected_idx.set(None);
+    });
+
+    let search_results = use_resource(move || async move {
+        search_articles(search_query()).await
+    });
+
+    // `search_mounted` trails `show_search` on close so the CSS collapse
+    // animation has content to animate against.
+    let mut search_mounted = use_signal(|| false);
+    use_effect(move || {
+        if show_search() {
+            search_mounted.set(true);
+        } else {
+            // Reset query immediately so results are gone before bar collapses.
+            search_query.set(String::new());
+            spawn(async move {
+                let _ = document::eval("await new Promise(r => setTimeout(r, 220))").await;
+                search_mounted.set(false);
+            });
+        }
+    });
+
+    let search_wrap_class = if show_search() { "reader-search-wrap open" } else { "reader-search-wrap" };
+
+    let results: Vec<SearchResultDto> = match &*search_results.read() {
+        Some(Ok(v)) if show_search() => v.clone(),
+        _ => vec![],
+    };
+    let is_loading = search_results.read().is_none() && !search_query().trim().is_empty();
+    let is_empty = matches!(&*search_results.read(), Some(Ok(v)) if v.is_empty())
+        && !search_query().trim().is_empty();
+
+    rsx! {
+        // Outer container gives us a positioned context for the results overlay
+        // without clipping the scroll area.
+        div {
+            style: "flex:1; position:relative; display:flex; flex-direction:column; overflow:hidden;",
+
+            // Animated input bar — in flow, pushes article down.
+            div { class: "{search_wrap_class}",
+                div { class: "reader-search-inner",
+                    if search_mounted() {
+                        {
+                            let confirm_results = results.clone();
+                            rsx! {
+                                SearchBar {
+                                    query: search_query,
+                                    on_close: move |_| show_search.set(false),
+                                    selected_idx,
+                                    results_count: results.len(),
+                                    on_confirm: move |_| {
+                                        if let Some(idx) = selected_idx() {
+                                            if let Some(item) = confirm_results.get(idx) {
+                                                on_search_select.call(item.id);
+                                                show_search.set(false);
+                                            }
+                                        }
+                                    },
+                                }
+                            }
+                        }
                     }
-                },
+                }
+            }
+
+            // Article scroll area.
+            div {
+                id: "reader-pane",
+                style: "flex:1; overflow-y:auto; background:var(--bg);",
+                onscroll: move |_| show_search.set(false),
+
+                match &*article_future.read() {
+                    None | Some(Ok(None)) => rsx! { ReaderEmpty {} },
+                    Some(Ok(Some(article))) => rsx! {
+                        ReaderContent { key: "{article.id}", article: article.clone(), reader_font }
+                    },
+                    Some(Err(e)) => rsx! {
+                        div {
+                            style: "display:flex; align-items:center; justify-content:center; height:100%; font-size:13px; color:#ef4444;",
+                            "Error loading article: {e}"
+                        }
+                    },
+                }
+            }
+
+            // Results overlay — absolutely positioned over the article, never
+            // participates in the flow so it doesn't push content down.
+            if show_search() && (is_loading || is_empty || !results.is_empty()) {
+                div { class: "reader-results-overlay",
+                    div { class: "reader-search-results-inner",
+                        if is_loading {
+                            div { class: "search-status", "Searching…" }
+                        } else if is_empty {
+                            div { class: "search-status", "No results" }
+                        } else {
+                            for (i, item) in results.iter().enumerate() {
+                                {
+                                    let id = item.id;
+                                    let on_search_select = on_search_select;
+                                    let is_active = selected_idx() == Some(i);
+                                    let item_class = if is_active {
+                                        "search-result-item active"
+                                    } else {
+                                        "search-result-item"
+                                    };
+                                    rsx! {
+                                        div {
+                                            class: "{item_class}",
+                                            onclick: move |_| {
+                                                on_search_select.call(id);
+                                                show_search.set(false);
+                                            },
+                                            span { class: "search-result-title", "{item.title}" }
+                                            span { class: "search-result-meta",
+                                                "{item.feed_title} · {item.age}"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

@@ -64,6 +64,7 @@ pub fn App() -> Element {
     let mut reader_font: Signal<ReaderFont> = use_signal(|| ReaderFont::Nunito);
     let retention: Signal<RetentionPolicy> = use_signal(|| RetentionPolicy::Weekly);
     let show_read: Signal<bool> = use_signal(|| false);
+    let mut show_search_modal: Signal<bool> = use_signal(|| false);
 
     // Guard that prevents the save effect from firing before settings are loaded.
     let settings_loaded: Signal<bool> = use_signal(|| false);
@@ -147,6 +148,32 @@ pub fn App() -> Element {
         });
     });
 
+    // Cmd+K (or Ctrl+K) opens the search modal.
+    // Registers a one-shot capture-phase listener, awaits the keypress, opens
+    // the modal, then loops to register the next one.
+    use_effect(move || {
+        let mut show_search = show_search_modal;
+        spawn(async move {
+            loop {
+                let _ = document::eval(
+                    "return await new Promise(resolve => {
+                        const h = (e) => {
+                            if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+                                e.preventDefault();
+                                document.removeEventListener('keydown', h, true);
+                                resolve(true);
+                            }
+                        };
+                        document.addEventListener('keydown', h, true);
+                    });",
+                )
+                .await;
+                let current = *show_search.peek();
+                show_search.set(!current);
+            }
+        });
+    });
+
     // is_dark reflects whichever source (signal or OS default) is in effect.
     let is_dark = theme().unwrap_or(false);
 
@@ -200,6 +227,7 @@ pub fn App() -> Element {
                 on_select: move |sel: Selection| {
                     selection.set(sel);
                     selected_article_id.set(None);
+                    show_search_modal.set(false);
                 },
                 on_add_feed: move |_: ()| show_add_feed_modal.set(true),
                 on_edit_feed: move |feed: FeedDto| editing_feed.set(Some(feed)),
@@ -216,6 +244,8 @@ pub fn App() -> Element {
             ReaderPane {
                 selected_article_id,
                 reader_font: reader_font(),
+                show_search: show_search_modal,
+                on_search_select: move |id: i64| selected_article_id.set(Some(id)),
             }
 
             // Handle between reader and article list
@@ -232,7 +262,10 @@ pub fn App() -> Element {
                 width: list_width(),
                 selection,
                 selected_article_id,
-                on_select_article: move |id: i64| selected_article_id.set(Some(id)),
+                on_select_article: move |id: i64| {
+                    selected_article_id.set(Some(id));
+                    show_search_modal.set(false);
+                },
                 show_read,
             }
 
@@ -257,7 +290,6 @@ pub fn App() -> Element {
             }
         }
 
-        // Modals rendered outside the flex container so they are never clipped
         if show_add_feed_modal() {
             AddFeedModal {
                 on_close: move |_: ()| show_add_feed_modal.set(false),

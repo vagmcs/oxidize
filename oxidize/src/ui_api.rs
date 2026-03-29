@@ -115,6 +115,15 @@ pub struct ArticleDto {
     pub age: String,
 }
 
+/// A single search hit, returned by [`search_articles`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SearchResultDto {
+    pub id: i64,
+    pub title: String,
+    pub feed_title: String,
+    pub age: String,
+}
+
 /// Persisted user preferences, transferred across the WASM boundary as plain strings.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SettingsDto {
@@ -625,6 +634,39 @@ pub async fn mark_article_unread(id: i64) -> Result<(), ServerFnError> {
     db_mark_read(&pool, id, false)
         .await
         .map_err(|e| ServerFnError::new(e.to_string()))
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// search_articles
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Full-text search over all article titles and content.
+///
+/// Returns up to 25 results ranked by BM25 relevance. Each word in `query`
+/// is treated as a prefix match so incremental typing produces results
+/// immediately.
+#[server]
+pub async fn search_articles(query: String) -> Result<Vec<SearchResultDto>, ServerFnError> {
+    use crate::db::article::search_articles as db_search;
+
+    let pool = extract_pool!();
+
+    let rows = db_search(&pool, &query, 25)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))?;
+
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            let age = crate::util::time::format_age(r.published_at.as_deref());
+            SearchResultDto {
+                id: r.id,
+                title: r.title,
+                feed_title: r.feed_title,
+                age,
+            }
+        })
+        .collect())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

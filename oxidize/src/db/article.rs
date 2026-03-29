@@ -502,6 +502,56 @@ pub async fn toggle_pinned(pool: &SqlitePool, id: i64) -> Result<bool, DbError> 
     Ok(new_value != 0)
 }
 
+// ── Full-text search ──────────────────────────────────────────────────────────
+
+/// A lightweight search hit returned by [`search_articles`].
+#[derive(sqlx::FromRow)]
+pub struct SearchResult {
+    pub id: i64,
+    pub title: String,
+    pub feed_title: String,
+    pub published_at: Option<String>,
+}
+
+/// Full-text search over article titles and content using the FTS5 index.
+///
+/// Each word in `query` is treated as a prefix match (e.g. "rust async" →
+/// `"rust"* "async"*`). Returns up to `limit` results ordered by relevance.
+pub async fn search_articles(
+    pool: &SqlitePool,
+    query: &str,
+    limit: i64,
+) -> Result<Vec<SearchResult>, DbError> {
+    let query = query.trim();
+    if query.is_empty() {
+        return Ok(vec![]);
+    }
+
+    // Build an FTS5 query: wrap each token in quotes and add * for prefix matching.
+    let fts_query: String = query
+        .split_whitespace()
+        .map(|w| format!("\"{}\"*", w.replace('"', "\"\"")))
+        .collect::<Vec<_>>()
+        .join(" ");
+
+    let rows: Vec<SearchResult> = sqlx::query_as(
+        "SELECT a.id, a.title, f.title AS feed_title, a.published_at
+         FROM   articles_fts
+         JOIN   articles a ON a.id = articles_fts.rowid
+         JOIN   feeds    f ON a.feed_id = f.id
+         WHERE  articles_fts MATCH ?
+         ORDER  BY bm25(articles_fts)
+         LIMIT  ?",
+    )
+    .bind(fts_query)
+    .bind(limit)
+    .fetch_all(pool)
+    .await
+    .map_err(DbError::Sqlx)?;
+
+    Ok(rows)
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 #[allow(clippy::type_complexity)]
