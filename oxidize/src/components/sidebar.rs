@@ -31,6 +31,7 @@ pub fn Sidebar(
     width: f64,
     selection: Selection,
     is_dark: bool,
+    title: String,
     on_select: EventHandler<Selection>,
     on_add_feed: EventHandler<()>,
     on_edit_feed: EventHandler<FeedDto>,
@@ -79,7 +80,7 @@ pub fn Sidebar(
                 style: "padding:20px 16px 12px; display:flex; align-items:center; justify-content:space-between;",
                 span {
                     style: "font-family:'UnifrakturMaguntia',serif; font-size:28px; font-weight:400; color:var(--text-primary); letter-spacing:0.05em;",
-                    "Oxidize"
+                    "{title}"
                 }
                 div {
                     style: "display:flex; align-items:center; gap:4px;",

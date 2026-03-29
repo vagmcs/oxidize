@@ -132,6 +132,7 @@ pub struct SettingsDto {
     pub show_read: bool,
     /// `None` = follow OS; `"light"` / `"dark"` = explicit override.
     pub theme: Option<String>,
+    pub title: String,
 }
 
 /// The result of an `add_feed` call.
@@ -687,6 +688,7 @@ pub async fn get_settings() -> Result<SettingsDto, ServerFnError> {
         retention: s.retention,
         show_read: s.show_read,
         theme: s.theme,
+        title: s.title,
     })
 }
 
@@ -699,12 +701,12 @@ pub async fn get_settings() -> Result<SettingsDto, ServerFnError> {
 pub async fn save_settings(
     font: String,
     retention: String,
-    show_read: bool,
     theme: Option<String>,
+    title: String,
 ) -> Result<(), ServerFnError> {
     let pool = extract_pool!();
 
-    crate::db::settings::upsert(&pool, &font, &retention, show_read, theme.as_deref())
+    crate::db::settings::upsert(&pool, &font, &retention, theme.as_deref(), &title)
         .await
         .map_err(|e| ServerFnError::new(e.to_string()))
 }

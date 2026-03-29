@@ -64,6 +64,7 @@ pub fn App() -> Element {
     let mut reader_font: Signal<ReaderFont> = use_signal(|| ReaderFont::Nunito);
     let retention: Signal<RetentionPolicy> = use_signal(|| RetentionPolicy::Weekly);
     let show_read: Signal<bool> = use_signal(|| false);
+    let title: Signal<String> = use_signal(|| "Oxidize".to_string());
     let mut show_search_modal: Signal<bool> = use_signal(|| false);
 
     // Guard that prevents the save effect from firing before settings are loaded.
@@ -75,6 +76,7 @@ pub fn App() -> Element {
         let mut settings_loaded = settings_loaded;
         let mut reader_font = reader_font;
         let mut retention = retention;
+        let mut title = title;
         let mut theme = theme;
         spawn(async move {
             if settings_loaded.peek().to_owned() {
@@ -84,6 +86,7 @@ pub fn App() -> Element {
                 Ok(s) => {
                     reader_font.set(ReaderFont::from_key(&s.font));
                     retention.set(RetentionPolicy::from_key(&s.retention));
+                    title.set(s.title);
                     if let Some(ref t) = s.theme {
                         theme.set(Some(t == "dark"));
                     }
@@ -121,11 +124,11 @@ pub fn App() -> Element {
         let loaded = settings_loaded();
         let font = reader_font().as_str().to_string();
         let ret = retention().as_str().to_string();
-        let show_r = show_read();
         let theme_str = theme().map(|d| if d { "dark" } else { "light" }.to_string());
+        let title_str = title();
         if loaded {
             spawn(async move {
-                let _ = save_settings(font, ret, show_r, theme_str).await;
+                let _ = save_settings(font, ret, theme_str, title_str).await;
             });
         }
     });
@@ -222,6 +225,7 @@ pub fn App() -> Element {
                 width: 240.0,
                 selection: selection(),
                 is_dark,
+                title: title(),
                 on_select: move |sel: Selection| {
                     selection.set(sel);
                     selected_article_id.set(None);
@@ -341,6 +345,7 @@ pub fn App() -> Element {
                 reader_font: reader_font(),
                 on_change_font: move |f: ReaderFont| reader_font.set(f),
                 retention,
+                title,
                 on_close: move |_: ()| show_settings_modal.set(false),
             }
         }

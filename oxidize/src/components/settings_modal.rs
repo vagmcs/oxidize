@@ -131,6 +131,7 @@ pub fn SettingsModal(
     reader_font: ReaderFont,
     on_change_font: EventHandler<ReaderFont>,
     retention: Signal<RetentionPolicy>,
+    title: Signal<String>,
     on_close: EventHandler<()>,
 ) -> Element {
     let current_retention = retention();
@@ -158,6 +159,23 @@ pub fn SettingsModal(
             div {
                 style: "position:relative; z-index:1001; background:var(--surface); border:1px solid var(--border); border-radius:16px; width:480px; padding:32px; display:flex; flex-direction:column; gap:24px; box-shadow:0 24px 64px rgba(0,0,0,0.45);",
                 onclick: move |evt| evt.stop_propagation(),
+
+                // Name section
+                div {
+                    style: "display:flex; flex-direction:column; gap:14px;",
+
+                    span {
+                        style: "font-size:13px; font-weight:600; color:var(--text-primary);",
+                        "Name"
+                    }
+
+                    input {
+                        r#type: "text",
+                        class: "text-input",
+                        value: "{title}",
+                        oninput: move |evt| title.set(evt.value()),
+                    }
+                }
 
                 // Font picker section
                 div {

@@ -378,6 +378,20 @@ html:has(.dark) .modal-btn-add:hover:not(:disabled) {
     outline: none;
 }
 
+/* ── Generic text input ─────────────────────────────────────── */
+.text-input {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    box-sizing: border-box;
+}
+
 /* ── Resize handles ─────────────────────────────────────────── */
 .resize-handle {
     width: 4px;
