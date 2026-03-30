@@ -18,21 +18,17 @@ A blazing fast, self-hosted RSS/Atom feed reader built entirely in Rust. Oxidize
 ### Docker
 
 ```bash
-# x86_64 (default)
-docker build -t oxidize .
-
-# Apple Silicon (ARM)
-docker build --build-arg DX_TRIPLE=aarch64-unknown-linux-gnu -t oxidize .
-
-docker run -p 8080:8080 -v oxidize-data:/data oxidize
+docker run -d -p 8080:8080 -v oxidize-data:/data vagmcs/oxidize:latest
 ```
+
+Then open your browser at `http://localhost:8080`.
 
 ### Docker Compose
 
 ```yaml
 services:
   oxidize:
-    build: .
+    image: vagmcs/oxidize:latest
     ports:
       - "8080:8080"
     volumes:
