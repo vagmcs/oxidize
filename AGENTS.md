@@ -56,10 +56,10 @@ Client-server communication uses **Dioxus server functions** (not a REST API).
 
 ```bash
 # Development (hot reload)
-dx serve
+dx serve --package oxidize --platform web
 
 # Production
-dx build --release
+dx build --package oxidize --platform web --release
 ./target/release/oxidize
 ```
 
@@ -68,7 +68,6 @@ Requires the Dioxus CLI: `cargo install dioxus-cli`
 Configuration via env vars:
 
 - `OXIDIZE_DB_PATH` — SQLite file path (default: `oxidize.db`)
-- `RUST_LOG` — log level
 
 ## Workflow
 

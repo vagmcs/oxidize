@@ -4,66 +4,61 @@ A blazing fast, self-hosted RSS/Atom feed reader built entirely in Rust. Oxidize
 
 ## Features
 
-- **Feed management** — Subscribe to RSS and Atom feeds with automatic feed discovery from HTML pages
+- **Feed management** — Subscribe to RSS and Atom feeds
 - **Categories** — Organize feeds into custom categories
-- **Article reader** — Full-text article display with HTML sanitization, syntax highlighting, and KaTeX math rendering
-- **Read state & pinning** — Track read/unread articles and pin important ones
-- **Settings** — Persistent preferences for theme (light/dark/auto), font, and article retention
+- **Article reader** — Full-text display with HTML sanitization, syntax highlighting, and KaTeX math
+- **Full-text search** — Search across all article titles and content
+- **Read state & pinning** — Mark articles as read and pin important ones for later
+- **Export** — Save any article as a Markdown file
+- **Theming** — Light/dark themes and choice of reader fonts
+- **Retention policy** — Automatically clean up read articles after a configurable period of time
 
-## Getting Started
+## Self-Hosting
 
-### Prerequisites
-
-- [Rust](https://rustup.rs) (2024 edition)
-- [Dioxus CLI](https://dioxuslabs.com/learn/0.6/getting_started) (`cargo install dioxus-cli`)
-
-### Development
+### Docker
 
 ```bash
-git clone https://github.com/vagmcs/oxidize
-cd oxidize
+docker build -t oxidize .
+docker run -p 8080:8080 -v oxidize-data:/data oxidize
+```
 
-# Start the development server with hot reload
-dx serve
+### Docker Compose
+
+```yaml
+services:
+  oxidize:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - oxidize-data:/data
+
+volumes:
+  oxidize-data:
 ```
 
 Then open your browser at `http://localhost:8080`.
 
-### Production Build
+### Building from source
+
+Install [Dioxus CLI](https://dioxuslabs.com/learn/0.6/getting_started) (`cargo install dioxus-cli`).
+
+**Development**
 
 ```bash
-dx build --release
+dx serve --package oxidize --platform web
 ```
 
-The output is placed in `./dist/`. Serve it with:
+**Package**
 
 ```bash
+dx build --package oxidize --platform web --release
 ./target/release/oxidize
 ```
 
 ### Configuration
 
-| Environment Variable | Default | Description |
-|---------------------|---------|-------------|
-| `OXIDIZE_DB_PATH` | `oxidize.db` | Path to the SQLite database file |
-| `RUST_LOG` | `oxidize=info,warn` | Log level filter |
-
-## Project Structure
-
-```
-oxidize/
-├── src/
-│   ├── main.rs              # Dual entry point (server + WASM)
-│   ├── server_fns.rs        # RPC boundary (server functions)
-│   ├── api/                 # HTTP API handlers (server-only)
-│   ├── db/                  # Database access layer
-│   ├── feed/                # Feed fetching, parsing, discovery
-│   ├── components/          # Dioxus UI components
-│   └── pages/               # Page-level components and state
-├── assets/                  # CSS, JS helpers
-├── migrations/              # SQLite schema migrations
-└── Dioxus.toml              # Build configuration
-```
+Set `OXIDIZE_DB_PATH` to control where the SQLite database is stored (default: `oxidize.db`).
 
 ## License
 
