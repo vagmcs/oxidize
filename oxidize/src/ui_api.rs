@@ -446,6 +446,24 @@ pub async fn refresh_all_feeds() -> Result<usize, ServerFnError> {
     let pool = extract_pool!();
     let client = extract_client!();
 
+    let settings = crate::db::settings::get(&pool)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))?;
+
+    let retention_days: Option<u64> = match settings.retention.as_str() {
+        "Daily" => Some(1),
+        "Weekly" => Some(7),
+        "Monthly" => Some(30),
+        _ => None,
+    };
+
+    if let Some(days) = retention_days {
+        let cutoff = crate::util::time::cutoff_rfc3339(days);
+        if let Err(e) = crate::db::article::purge_expired(&pool, &cutoff).await {
+            log::warn!("[retention] purge failed: {e}");
+        }
+    }
+
     let feeds = list_feeds(&pool)
         .await
         .map_err(|e| ServerFnError::new(e.to_string()))?;

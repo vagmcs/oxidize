@@ -144,6 +144,17 @@ fn parse_rfc3339(s: &str) -> Option<u64> {
 
 // ── Formatting ────────────────────────────────────────────────────────────────
 
+/// Compute an RFC 3339 UTC timestamp for `days_ago` days before now.
+pub fn cutoff_rfc3339(days_ago: u64) -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    let cutoff = now.saturating_sub(days_ago * 86400);
+    let (y, mo, d, h, mi, s) = epoch_secs_to_parts(cutoff);
+    format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{s:02}Z")
+}
+
 /// Format an RFC 3339 UTC timestamp for the current moment.
 ///
 /// Output format: `YYYY-MM-DDTHH:MM:SSZ`

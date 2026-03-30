@@ -116,7 +116,8 @@ pub async fn upsert_article(
     let result = sqlx::query(
         "INSERT INTO articles \
          (feed_id, guid, title, link, content, author, published_at, is_read, is_pinned) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0) \
+         SELECT ?, ?, ?, ?, ?, ?, ?, 0, 0 \
+         WHERE NOT EXISTS (SELECT 1 FROM deleted_guids WHERE guid = ?) \
          ON CONFLICT(guid) DO UPDATE SET content = excluded.content \
          WHERE articles.content IS NULL",
     )
@@ -127,6 +128,7 @@ pub async fn upsert_article(
     .bind(content)
     .bind(author)
     .bind(published_at)
+    .bind(guid)
     .execute(pool)
     .await
     .map_err(DbError::Sqlx)?;
@@ -313,6 +315,47 @@ pub async fn delete_articles_for_feed(pool: &SqlitePool, feed_id: i64) -> Result
         .rows_affected();
 
     log::debug!("[article] deleted {affected} articles for feed {feed_id}");
+    Ok(affected)
+}
+
+/// Delete read, unpinned articles published before `cutoff` (RFC 3339 string).
+///
+/// Deleted GUIDs are first copied to the `deleted_guids` tombstone table so
+/// they are not re-inserted on the next feed refresh.  Both operations run
+/// inside a single transaction.
+///
+/// Returns the number of articles deleted.
+pub async fn purge_expired(pool: &SqlitePool, cutoff: &str) -> Result<u64, DbError> {
+    let mut tx = pool.begin().await.map_err(DbError::Sqlx)?;
+
+    sqlx::query(
+        "INSERT OR IGNORE INTO deleted_guids (guid, deleted_at) \
+         SELECT guid, ? FROM articles \
+         WHERE is_read = 1 AND is_pinned = 0 \
+           AND published_at IS NOT NULL \
+           AND datetime(published_at) < datetime(?)",
+    )
+    .bind(cutoff)
+    .bind(cutoff)
+    .execute(&mut *tx)
+    .await
+    .map_err(DbError::Sqlx)?;
+
+    let affected = sqlx::query(
+        "DELETE FROM articles \
+         WHERE is_read = 1 AND is_pinned = 0 \
+           AND published_at IS NOT NULL \
+           AND datetime(published_at) < datetime(?)",
+    )
+    .bind(cutoff)
+    .execute(&mut *tx)
+    .await
+    .map_err(DbError::Sqlx)?
+    .rows_affected();
+
+    tx.commit().await.map_err(DbError::Sqlx)?;
+
+    log::debug!("[article] purged {affected} expired articles (cutoff: {cutoff})");
     Ok(affected)
 }
 

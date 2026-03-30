@@ -94,6 +94,7 @@ pub enum RetentionPolicy {
     Daily,
     Weekly,
     Monthly,
+    Never,
 }
 
 impl RetentionPolicy {
@@ -102,6 +103,7 @@ impl RetentionPolicy {
             RetentionPolicy::Daily => "Keep read articles for 1 day",
             RetentionPolicy::Weekly => "Keep read articles for 1 week",
             RetentionPolicy::Monthly => "Keep read articles for 1 month",
+            RetentionPolicy::Never => "Keep read articles forever",
         }
     }
 
@@ -110,6 +112,7 @@ impl RetentionPolicy {
             RetentionPolicy::Daily => "Daily",
             RetentionPolicy::Weekly => "Weekly",
             RetentionPolicy::Monthly => "Monthly",
+            RetentionPolicy::Never => "Never",
         }
     }
 
@@ -117,6 +120,7 @@ impl RetentionPolicy {
         match s {
             "Daily" => RetentionPolicy::Daily,
             "Monthly" => RetentionPolicy::Monthly,
+            "Never" => RetentionPolicy::Never,
             _ => RetentionPolicy::Weekly,
         }
     }
@@ -241,6 +245,11 @@ pub fn SettingsModal(
                             class: if current_retention == RetentionPolicy::Monthly { "retention-btn active" } else { "retention-btn" },
                             onclick: move |_| retention.set(RetentionPolicy::Monthly),
                             "1 month"
+                        }
+                        button {
+                            class: if current_retention == RetentionPolicy::Never { "retention-btn active" } else { "retention-btn" },
+                            onclick: move |_| retention.set(RetentionPolicy::Never),
+                            "Never"
                         }
                     }
 
