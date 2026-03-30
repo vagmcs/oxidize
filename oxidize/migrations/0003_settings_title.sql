@@ -1,1 +1,0 @@
-ALTER TABLE settings ADD COLUMN title TEXT NOT NULL DEFAULT 'Oxidize';

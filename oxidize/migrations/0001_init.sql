@@ -1,5 +1,4 @@
 -- Migration 0001: init
--- Creates the three core tables: categories, feeds, and articles.
 
 PRAGMA foreign_keys = ON;
 
@@ -43,7 +42,42 @@ CREATE INDEX IF NOT EXISTS articles_is_read      ON articles(is_read);
 CREATE INDEX IF NOT EXISTS articles_is_pinned    ON articles(is_pinned);
 CREATE INDEX IF NOT EXISTS articles_published_at ON articles(published_at);
 
--- ── settings ───────────────────────────────────────────────────────────────────
+-- ── articles FTS5 index ───────────────────────────────────────────────────────
+
+CREATE VIRTUAL TABLE IF NOT EXISTS articles_fts USING fts5(
+    title,
+    content,
+    content='articles',
+    content_rowid='id'
+);
+
+CREATE TRIGGER IF NOT EXISTS articles_ai AFTER INSERT ON articles BEGIN
+    INSERT INTO articles_fts(rowid, title, content)
+    VALUES (new.id, new.title, coalesce(new.content, ''));
+END;
+
+CREATE TRIGGER IF NOT EXISTS articles_ad AFTER DELETE ON articles BEGIN
+    INSERT INTO articles_fts(articles_fts, rowid, title, content)
+    VALUES ('delete', old.id, old.title, coalesce(old.content, ''));
+END;
+
+CREATE TRIGGER IF NOT EXISTS articles_au AFTER UPDATE ON articles BEGIN
+    INSERT INTO articles_fts(articles_fts, rowid, title, content)
+    VALUES ('delete', old.id, old.title, coalesce(old.content, ''));
+    INSERT INTO articles_fts(rowid, title, content)
+    VALUES (new.id, new.title, coalesce(new.content, ''));
+END;
+
+-- ── deleted_guids ─────────────────────────────────────────────────────────────
+-- Tombstone table: tracks GUIDs purged by the retention policy so they are not
+-- re-inserted on the next feed refresh.
+
+CREATE TABLE IF NOT EXISTS deleted_guids (
+    guid       TEXT NOT NULL PRIMARY KEY,
+    deleted_at TEXT NOT NULL  -- RFC 3339 timestamp of when the article was purged
+);
+
+-- ── settings ──────────────────────────────────────────────────────────────────
 -- Single-row table (id = 1) that persists all user preferences.
 -- theme: NULL = follow OS, 'light', 'dark'
 
@@ -52,7 +86,8 @@ CREATE TABLE IF NOT EXISTS settings (
     font      TEXT    NOT NULL DEFAULT 'Nunito',
     retention TEXT    NOT NULL DEFAULT 'Weekly',
     show_read INTEGER NOT NULL DEFAULT 0 CHECK (show_read IN (0, 1)),
-    theme     TEXT             -- NULL | 'light' | 'dark'
+    theme     TEXT,            -- NULL | 'light' | 'dark'
+    title     TEXT    NOT NULL DEFAULT 'Oxidize'
 );
 
 -- Seed the single settings row; ignored if it already exists.
