@@ -47,6 +47,34 @@ pub fn EditFeedModal(
     let mut new_cat_name: Signal<String> = use_signal(String::new);
     let mut modal_state: Signal<ModalState> = use_signal(|| ModalState::Idle);
 
+    use_effect(move || {
+        spawn(async {
+            let _ = document::eval(
+                "setTimeout(() => document.getElementById('edit-feed-title')?.focus(), 0)",
+            )
+            .await;
+        });
+    });
+
+    use_effect(move || {
+        spawn(async move {
+            let _ = document::eval(
+                "return await new Promise(resolve => {
+                    const h = (e) => {
+                        if (e.key === 'Escape') {
+                            e.preventDefault();
+                            document.removeEventListener('keydown', h, true);
+                            resolve(true);
+                        }
+                    };
+                    document.addEventListener('keydown', h, true);
+                });",
+            )
+            .await;
+            on_close.call(());
+        });
+    });
+
     let categories_future = use_resource(list_categories);
     let categories: Vec<CategoryDto> = match &*categories_future.read() {
         Some(Ok(cats)) => cats.clone(),
@@ -57,7 +85,7 @@ pub fn EditFeedModal(
     let input_opacity = if is_busy { "0.6" } else { "1" };
 
     // ── Save handler ──────────────────────────────────────────
-    let handle_save = move |_| {
+    let mut do_save = move || {
         let title = title_value().trim().to_string();
         if title.is_empty() {
             modal_state.set(ModalState::Error("Title cannot be empty.".to_string()));
@@ -91,6 +119,7 @@ pub fn EditFeedModal(
             }
         });
     };
+    let handle_save = move |_| do_save();
 
     // ── Delete handler ────────────────────────────────────────
     let handle_delete = move |_| {
@@ -111,8 +140,8 @@ pub fn EditFeedModal(
                 }
             },
             onkeydown: move |evt| {
-                if evt.key() == Key::Escape && !is_busy {
-                    on_close.call(());
+                if evt.key() == Key::Enter && !is_busy {
+                    do_save();
                 }
             },
 

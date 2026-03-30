@@ -138,6 +138,34 @@ pub fn SettingsModal(
     title: Signal<String>,
     on_close: EventHandler<()>,
 ) -> Element {
+    use_effect(move || {
+        spawn(async {
+            let _ = document::eval(
+                "setTimeout(() => document.getElementById('settings-name')?.focus(), 0)",
+            )
+            .await;
+        });
+    });
+
+    use_effect(move || {
+        spawn(async move {
+            let _ = document::eval(
+                "return await new Promise(resolve => {
+                    const h = (e) => {
+                        if (e.key === 'Escape') {
+                            e.preventDefault();
+                            document.removeEventListener('keydown', h, true);
+                            resolve(true);
+                        }
+                    };
+                    document.addEventListener('keydown', h, true);
+                });",
+            )
+            .await;
+            on_close.call(());
+        });
+    });
+
     let current_retention = retention();
     let all_fonts = [
         ReaderFont::CrimsonPro,
@@ -155,7 +183,7 @@ pub fn SettingsModal(
             style: "position:fixed; inset:0; background:rgba(0,0,0,0.55); display:flex; align-items:center; justify-content:center; z-index:1000; isolation:isolate;",
             onclick: move |_| on_close.call(()),
             onkeydown: move |evt| {
-                if evt.key() == Key::Escape {
+                if evt.key() == Key::Enter {
                     on_close.call(());
                 }
             },
@@ -174,6 +202,7 @@ pub fn SettingsModal(
                     }
 
                     input {
+                        id: "settings-name",
                         r#type: "text",
                         class: "text-input",
                         value: "{title}",

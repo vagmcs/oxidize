@@ -43,6 +43,34 @@ pub fn AddFeedModal(on_close: EventHandler<()>, on_feed_added: EventHandler<()>)
     let mut new_cat_name: Signal<String> = use_signal(String::new);
     let mut modal_state: Signal<ModalState> = use_signal(|| ModalState::Idle);
 
+    use_effect(move || {
+        spawn(async {
+            let _ = document::eval(
+                "setTimeout(() => document.getElementById('feed-url')?.focus(), 0)",
+            )
+            .await;
+        });
+    });
+
+    use_effect(move || {
+        spawn(async move {
+            let _ = document::eval(
+                "return await new Promise(resolve => {
+                    const h = (e) => {
+                        if (e.key === 'Escape') {
+                            e.preventDefault();
+                            document.removeEventListener('keydown', h, true);
+                            resolve(true);
+                        }
+                    };
+                    document.addEventListener('keydown', h, true);
+                });",
+            )
+            .await;
+            on_close.call(());
+        });
+    });
+
     // ── Load categories from the server ───────────────────────
     let categories_future = use_resource(list_categories);
 
@@ -69,7 +97,7 @@ pub fn AddFeedModal(on_close: EventHandler<()>, on_feed_added: EventHandler<()>)
     let input_opacity = if is_loading { "0.6" } else { "1" };
 
     // ── Submit handler ────────────────────────────────────────
-    let handle_submit = move |_| {
+    let mut do_submit = move || {
         let url = url_value().trim().to_string();
         if url.is_empty() {
             modal_state.set(ModalState::Error("Please enter a feed URL.".to_string()));
@@ -115,6 +143,7 @@ pub fn AddFeedModal(on_close: EventHandler<()>, on_feed_added: EventHandler<()>)
             }
         });
     };
+    let handle_submit = move |_| do_submit();
 
     rsx! {
         div {
@@ -125,8 +154,12 @@ pub fn AddFeedModal(on_close: EventHandler<()>, on_feed_added: EventHandler<()>)
                 }
             },
             onkeydown: move |evt| {
-                if evt.key() == Key::Escape && !is_loading {
-                    on_close.call(());
+                if evt.key() == Key::Enter && !is_loading {
+                    if matches!(modal_state(), ModalState::Success { .. }) {
+                        on_feed_added.call(());
+                    } else {
+                        do_submit();
+                    }
                 }
             },
 

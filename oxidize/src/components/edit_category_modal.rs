@@ -31,11 +31,39 @@ pub fn EditCategoryModal(
     let mut name_value: Signal<String> = use_signal(|| category.name.clone());
     let mut modal_state: Signal<ModalState> = use_signal(|| ModalState::Idle);
 
+    use_effect(move || {
+        spawn(async {
+            let _ = document::eval(
+                "setTimeout(() => document.getElementById('edit-cat-name')?.focus(), 0)",
+            )
+            .await;
+        });
+    });
+
+    use_effect(move || {
+        spawn(async move {
+            let _ = document::eval(
+                "return await new Promise(resolve => {
+                    const h = (e) => {
+                        if (e.key === 'Escape') {
+                            e.preventDefault();
+                            document.removeEventListener('keydown', h, true);
+                            resolve(true);
+                        }
+                    };
+                    document.addEventListener('keydown', h, true);
+                });",
+            )
+            .await;
+            on_close.call(());
+        });
+    });
+
     let is_busy = matches!(modal_state(), ModalState::Saving);
     let input_opacity = if is_busy { "0.6" } else { "1" };
 
     // ── Save handler ──────────────────────────────────────────────────────────
-    let handle_save = move |_| {
+    let mut do_save = move || {
         let name = name_value().trim().to_string();
         if name.is_empty() {
             modal_state.set(ModalState::Error("Name cannot be empty.".to_string()));
@@ -49,6 +77,7 @@ pub fn EditCategoryModal(
             }
         });
     };
+    let handle_save = move |_| do_save();
 
     // ── Delete handler ────────────────────────────────────────────────────────
     let handle_delete = move |_| {
@@ -69,8 +98,8 @@ pub fn EditCategoryModal(
                 }
             },
             onkeydown: move |evt| {
-                if evt.key() == Key::Escape && !is_busy {
-                    on_close.call(());
+                if evt.key() == Key::Enter && !is_busy {
+                    do_save();
                 }
             },
 
