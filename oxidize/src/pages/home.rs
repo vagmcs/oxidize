@@ -187,6 +187,7 @@ pub fn App() -> Element {
     let mut drag_start_w: Signal<f64> = use_signal(|| 0.0);
 
     rsx! {
+        document::Link { rel: "icon", r#type: "image/svg+xml", href: asset!("/assets/favicon.svg") }
         document::Link { rel: "stylesheet", href: asset!("/assets/style.css") }
         document::Link {
             rel: "stylesheet",
