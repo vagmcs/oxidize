@@ -444,7 +444,44 @@ const ARTICLE_FEED_JOIN_BASE: &str = "
     FROM   articles a
     JOIN   feeds f ON a.feed_id = f.id";
 
+const ARTICLE_LIST_BASE: &str = "
+    SELECT a.id, a.feed_id, a.title, a.link, a.author,
+           a.published_at, a.is_read, a.is_pinned, f.title AS feed_title
+    FROM   articles a
+    JOIN   feeds f ON a.feed_id = f.id";
+
 const ARTICLE_ORDER: &str = "ORDER BY a.published_at DESC, a.id DESC";
+
+/// Raw row for list queries — same as [`ArticleWithFeedTitleRow`] but omits `content`.
+#[derive(sqlx::FromRow)]
+struct ArticleListRow {
+    id: i64,
+    feed_id: i64,
+    title: String,
+    link: String,
+    author: Option<String>,
+    published_at: Option<String>,
+    is_read: i64,
+    is_pinned: i64,
+    feed_title: String,
+}
+
+impl From<ArticleListRow> for ArticleWithFeedTitle {
+    fn from(r: ArticleListRow) -> Self {
+        ArticleWithFeedTitle {
+            id: r.id,
+            feed_id: r.feed_id,
+            title: r.title,
+            link: r.link,
+            content: None,
+            author: r.author,
+            published_at: r.published_at,
+            is_read: r.is_read != 0,
+            is_pinned: r.is_pinned != 0,
+            feed_title: r.feed_title,
+        }
+    }
+}
 
 /// Fetch a single article by primary key, joined with its feed's title.
 ///
@@ -476,10 +513,10 @@ pub async fn list_articles_for_selection(
     offset: i64,
     limit: i64,
 ) -> Result<Vec<ArticleWithFeedTitle>, DbError> {
-    let rows: Vec<ArticleWithFeedTitleRow> = match selection {
+    let rows: Vec<ArticleListRow> = match selection {
         ArticleSelection::All => {
             sqlx::query_as(&format!(
-                "{ARTICLE_FEED_JOIN_BASE} {ARTICLE_ORDER} LIMIT ? OFFSET ?"
+                "{ARTICLE_LIST_BASE} {ARTICLE_ORDER} LIMIT ? OFFSET ?"
             ))
             .bind(limit)
             .bind(offset)
@@ -489,7 +526,7 @@ pub async fn list_articles_for_selection(
         }
         ArticleSelection::Starred => {
             sqlx::query_as(&format!(
-                "{ARTICLE_FEED_JOIN_BASE} WHERE a.is_pinned = 1 {ARTICLE_ORDER} LIMIT ? OFFSET ?"
+                "{ARTICLE_LIST_BASE} WHERE a.is_pinned = 1 {ARTICLE_ORDER} LIMIT ? OFFSET ?"
             ))
             .bind(limit)
             .bind(offset)
@@ -499,7 +536,7 @@ pub async fn list_articles_for_selection(
         }
         ArticleSelection::Feed(feed_id) => {
             sqlx::query_as(&format!(
-                "{ARTICLE_FEED_JOIN_BASE} WHERE a.feed_id = ? {ARTICLE_ORDER} LIMIT ? OFFSET ?"
+                "{ARTICLE_LIST_BASE} WHERE a.feed_id = ? {ARTICLE_ORDER} LIMIT ? OFFSET ?"
             ))
             .bind(feed_id)
             .bind(limit)
@@ -510,7 +547,7 @@ pub async fn list_articles_for_selection(
         }
         ArticleSelection::Category(cat_id) => {
             sqlx::query_as(&format!(
-                "{ARTICLE_FEED_JOIN_BASE} WHERE f.category_id = ? {ARTICLE_ORDER} LIMIT ? OFFSET ?"
+                "{ARTICLE_LIST_BASE} WHERE f.category_id = ? {ARTICLE_ORDER} LIMIT ? OFFSET ?"
             ))
             .bind(cat_id)
             .bind(limit)

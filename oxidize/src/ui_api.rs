@@ -595,7 +595,7 @@ pub async fn list_articles(selection: String, offset: i64) -> Result<Vec<Article
                 feed_id: r.feed_id,
                 title: r.title,
                 link: r.link,
-                content: r.content,
+                content: None,
                 author: r.author,
                 published_at: r.published_at,
                 is_read: r.is_read,
