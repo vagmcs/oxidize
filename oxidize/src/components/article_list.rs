@@ -56,11 +56,9 @@ pub fn ArticleList(
         });
     });
 
-    // Only needed for the Category header title; reuse the same refresh signal.
-    let categories_future = use_resource(move || {
-        let _ = feeds_refresh();
-        list_categories()
-    });
+    // Only needed for the Category header title; categories change rarely
+    // (add/edit/delete only) so a single fetch on mount is sufficient.
+    let categories_future = use_resource(move || list_categories());
 
     let categories: Vec<CategoryDto> = match &*categories_future.read() {
         Some(Ok(cats)) => cats.clone(),

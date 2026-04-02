@@ -3,6 +3,8 @@
 use dioxus::prelude::*;
 
 use crate::pages::home::{FeedsRefresh, Selection};
+use std::collections::HashMap;
+
 use crate::ui_api::{CategoryDto, FeedDto, list_categories, list_feeds};
 
 
@@ -61,6 +63,12 @@ pub fn Sidebar(
         Some(Ok(fs)) => fs.clone(),
         _ => vec![],
     };
+
+    // Group feeds by category once so each SidebarCategory receives only its own feeds.
+    let mut feeds_by_cat: HashMap<i64, Vec<FeedDto>> = HashMap::new();
+    for feed in feeds {
+        feeds_by_cat.entry(feed.category_id).or_default().push(feed);
+    }
 
     let is_pinned_active = selection == Selection::Starred;
     let collapsed: Signal<Vec<i64>> = use_signal(Vec::new);
@@ -141,7 +149,7 @@ pub fn Sidebar(
                                 key: "{cat.id}",
                                 cat_id: cat.id,
                                 cat_name: cat.name.clone(),
-                                feeds: feeds.clone(),
+                                feeds: feeds_by_cat.get(&cat.id).cloned().unwrap_or_default(),
                                 selection: selection.clone(),
                                 collapsed,
                                 on_select,
@@ -172,12 +180,7 @@ fn SidebarCategory(
     on_edit_feed: EventHandler<FeedDto>,
     on_edit_category: EventHandler<CategoryDto>,
 ) -> Element {
-    let cat_feeds: Vec<FeedDto> = feeds
-        .into_iter()
-        .filter(|f| f.category_id == cat_id)
-        .collect();
-
-    let cat_unread: i64 = cat_feeds.iter().map(|f| f.unread_count).sum();
+    let cat_unread: i64 = feeds.iter().map(|f| f.unread_count).sum();
 
     let is_collapsed = collapsed.read().contains(&cat_id);
     let arrow_class = if is_collapsed {
@@ -247,7 +250,7 @@ fn SidebarCategory(
 
         // Feed rows (only when not collapsed)
         if !is_collapsed {
-            for feed in cat_feeds.iter() {
+            for feed in feeds.iter() {
                 SidebarFeedRow {
                     key: "{feed.id}",
                     feed: feed.clone(),

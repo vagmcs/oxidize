@@ -563,20 +563,12 @@ pub async fn list_articles_for_selection(
 
 /// Toggle `is_pinned` on an article and return the new value.
 pub async fn toggle_pinned(pool: &SqlitePool, id: i64) -> Result<bool, DbError> {
-    let current: i64 = sqlx::query_scalar("SELECT is_pinned FROM articles WHERE id = ?")
-        .bind(id)
-        .fetch_one(pool)
-        .await
-        .map_err(DbError::Sqlx)?;
-
-    let new_value = if current == 0 { 1i64 } else { 0i64 };
-
-    sqlx::query("UPDATE articles SET is_pinned = ? WHERE id = ?")
-        .bind(new_value)
-        .bind(id)
-        .execute(pool)
-        .await
-        .map_err(DbError::Sqlx)?;
+    let new_value: i64 =
+        sqlx::query_scalar("UPDATE articles SET is_pinned = 1 - is_pinned WHERE id = ? RETURNING is_pinned")
+            .bind(id)
+            .fetch_one(pool)
+            .await
+            .map_err(DbError::Sqlx)?;
 
     log::debug!("[article] toggled is_pinned={} for article {id}", new_value != 0);
     Ok(new_value != 0)
