@@ -421,12 +421,10 @@ pub async fn refresh_feed(feed_id: i64) -> Result<usize, ServerFnError> {
 // refresh_all_feeds
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Re-fetch every subscribed feed that has not previously errored and insert
-/// any new articles.
+/// Re-fetch every subscribed feed and insert any new articles.
 ///
-/// Feeds whose last refresh failed (i.e. `last_error IS NOT NULL`) are
-/// skipped — use [`refresh_feed`] to manually retry an individual broken feed,
-/// which will clear the error state on success.
+/// Feeds that previously errored are retried — a successful fetch clears
+/// `last_error` automatically via [`update_feed_last_fetched`].
 ///
 /// Up to `REFRESH_CONCURRENCY` feeds are refreshed in parallel; a semaphore
 /// keeps the total number of in-flight HTTP requests bounded.
@@ -472,15 +470,6 @@ pub async fn refresh_all_feeds() -> Result<usize, ServerFnError> {
     let mut join_set: JoinSet<(String, Result<usize, _>)> = JoinSet::new();
 
     for feed in feeds {
-        if feed.last_error.is_some() {
-            log::debug!(
-                "[refresh_all] skipping '{}' — previous error: {}",
-                feed.title,
-                feed.last_error.as_deref().unwrap_or("")
-            );
-            continue;
-        }
-
         let client = client.clone();
         let pool = pool.clone();
         let sem = semaphore.clone();
@@ -543,7 +532,7 @@ pub async fn get_article(id: i64) -> Result<Option<ArticleDto>, ServerFnError> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Number of articles returned per page by [`list_articles`].
-const PAGE_SIZE: i64 = 50;
+pub const PAGE_SIZE: i64 = 50;
 
 /// Return a page of articles for the given selection, ordered newest-first.
 ///

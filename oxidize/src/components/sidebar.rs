@@ -298,6 +298,13 @@ fn SidebarFeedRow(
                 style: "font-size:13px; color:{feed_color}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0;",
                 "{feed.title}"
             }
+            if let Some(err) = &feed.last_error {
+                i {
+                    class: "ph-fill ph-warning-circle",
+                    title: "{err}",
+                    style: "flex-shrink:0; font-size:13px; color:#ef4444; margin-right:2px;",
+                }
+            }
             button {
                 title: "Edit feed",
                 style: "flex-shrink:0; background:transparent; border:none; cursor:pointer; padding:2px 4px; color:{edit_icon_color}; font-size:13px; line-height:1; border-radius:4px; opacity:{edit_icon_opacity}; transition:opacity 0.15s, color 0.1s;",

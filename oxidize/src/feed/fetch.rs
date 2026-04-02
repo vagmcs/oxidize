@@ -122,7 +122,7 @@ pub async fn fetch_url(client: &Client, url: &str) -> Result<FetchedDocument, Fe
     let response = client
         .get(url)
         // Reqwest decompresses automatically when these encodings are requested.
-        .header(reqwest::header::ACCEPT_ENCODING, "gzip, deflate, br")
+        .header(reqwest::header::ACCEPT_ENCODING, "gzip, deflate")
         // Prefer feed types; also accept HTML for auto-discovery fallback.
         .header(
             reqwest::header::ACCEPT,

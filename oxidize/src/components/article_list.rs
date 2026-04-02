@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 
 use crate::pages::home::{FeedsRefresh, Selection};
-use crate::ui_api::{ArticleDto, CategoryDto, list_articles, list_categories, toggle_article_pinned};
+use crate::ui_api::{ArticleDto, CategoryDto, PAGE_SIZE, list_articles, list_categories, toggle_article_pinned};
 use crate::util::text::to_display_uppercase;
 
 fn selection_key(s: &Selection) -> String {
@@ -34,10 +34,26 @@ pub fn ArticleList(
     // is added — same mechanism used by the sidebar.
     let feeds_refresh = use_context::<FeedsRefresh>();
 
-    let articles_future = use_resource(move || {
-        let _ = feeds_refresh(); // re-run on feed changes
-        let key = selection_key(&selection()); // reading the signal — reactive
-        async move { list_articles(key, 0).await }
+    let mut all_articles: Signal<Vec<ArticleDto>> = use_signal(Vec::new);
+    let mut has_more = use_signal(|| false);
+    let mut loading = use_signal(|| false);
+
+    // Reset and fetch page 0 whenever the selection or feeds change.
+    use_effect(move || {
+        let key = selection_key(&selection());
+        let _ = feeds_refresh();
+
+        all_articles.set(Vec::new());
+        has_more.set(false);
+
+        spawn(async move {
+            loading.set(true);
+            if let Ok(page) = list_articles(key, 0).await {
+                has_more.set(page.len() == PAGE_SIZE as usize);
+                all_articles.set(page);
+            }
+            loading.set(false);
+        });
     });
 
     // Only needed for the Category header title; reuse the same refresh signal.
@@ -51,29 +67,23 @@ pub fn ArticleList(
         _ => vec![],
     };
     let show_read_now = show_read();
-    let articles: Vec<ArticleDto> = match &*articles_future.read() {
-        Some(Ok(arts)) => arts
-            .iter()
-            .filter(|a| show_read_now || !a.is_read || a.is_pinned)
-            .cloned()
-            .collect(),
-        _ => vec![],
-    };
+    let articles: Vec<ArticleDto> = all_articles
+        .read()
+        .iter()
+        .filter(|a| show_read_now || !a.is_read || a.is_pinned)
+        .cloned()
+        .collect();
 
-    // Derive a human-readable header title.
-    // For Feed selections, derive the name from the first loaded article's
-    // feed_title to avoid an extra network call.
     // Auto-select the first visible article when the list loads and nothing
     // is currently selected (e.g. after switching feed/category).
     use_effect(move || {
         let show_r = show_read();
-        if let Some(Ok(arts)) = &*articles_future.read() {
-            // peek() — non-reactive, so this effect only re-runs when articles
-            // or show_read change, not when selected_article_id changes.
-            if selected_article_id.peek().is_none() {
-                if let Some(first) = arts.iter().find(|a| show_r || !a.is_read || a.is_pinned) {
-                    on_select_article.call(first.id);
-                }
+        let arts = all_articles.read();
+        // peek() — non-reactive, so this effect only re-runs when articles
+        // or show_read change, not when selected_article_id changes.
+        if selected_article_id.peek().is_none() {
+            if let Some(first) = arts.iter().find(|a| show_r || !a.is_read || a.is_pinned) {
+                on_select_article.call(first.id);
             }
         }
     });
@@ -119,36 +129,48 @@ pub fn ArticleList(
             }
 
             div { style: "flex:1;",
-                match &*articles_future.read() {
-                    None => rsx! {
-                        div {
-                            style: "padding:48px 16px; text-align:center; color:var(--text-muted); font-size:13px;",
-                            "Loading…"
+                if loading() && all_articles.read().is_empty() {
+                    div {
+                        style: "padding:48px 16px; text-align:center; color:var(--text-muted); font-size:13px;",
+                        "Loading…"
+                    }
+                } else if articles.is_empty() {
+                    div {
+                        style: "padding:48px 16px; text-align:center; color:var(--text-muted); font-size:13px;",
+                        "No articles"
+                    }
+                } else {
+                    for article in articles.iter() {
+                        ArticleCard {
+                            key: "{article.id}",
+                            article: article.clone(),
+                            is_active: selected_article_id() == Some(article.id),
+                            on_select: move |id: i64| on_select_article.call(id),
                         }
-                    },
-                    Some(Err(e)) => rsx! {
-                        div {
-                            style: "padding:48px 16px; text-align:center; color:#ef4444; font-size:13px;",
-                            "Error: {e}"
-                        }
-                    },
-                    Some(Ok(_)) => rsx! {
-                        if articles.is_empty() {
-                            div {
-                                style: "padding:48px 16px; text-align:center; color:var(--text-muted); font-size:13px;",
-                                "No articles"
-                            }
-                        }
+                    }
 
-                        for article in articles.iter() {
-                            ArticleCard {
-                                key: "{article.id}",
-                                article: article.clone(),
-                                is_active: selected_article_id() == Some(article.id),
-                                on_select: move |id: i64| on_select_article.call(id),
+                    if has_more() {
+                        div {
+                            style: "padding:12px 16px; text-align:center;",
+                            button {
+                                style: "background:transparent; border:none; cursor:pointer; font-size:12px; color:var(--text-muted);",
+                                disabled: loading(),
+                                onclick: move |_| {
+                                    let key = selection_key(&selection.peek());
+                                    let offset = all_articles.peek().len() as i64;
+                                    spawn(async move {
+                                        loading.set(true);
+                                        if let Ok(page) = list_articles(key, offset).await {
+                                            has_more.set(page.len() == PAGE_SIZE as usize);
+                                            all_articles.write().extend(page);
+                                        }
+                                        loading.set(false);
+                                    });
+                                },
+                                if loading() { "Loading…" } else { "Load more" }
                             }
                         }
-                    },
+                    }
                 }
             }
         }
