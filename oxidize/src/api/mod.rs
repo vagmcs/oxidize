@@ -29,22 +29,22 @@ use crate::db::DbError;
 pub enum ApiError {
     // ── Input validation ─────────────────────────────────────────────────────
     /// The caller supplied invalid input (empty name, malformed URL, etc.).
-    #[error("Invalid input: {0}")]
+    #[error("{0}")]
     InvalidInput(String),
 
     // ── Not found ────────────────────────────────────────────────────────────
     /// The requested resource does not exist.
-    #[error("Not found: {0}")]
+    #[error("{0}")]
     NotFound(String),
 
     // ── Conflict ─────────────────────────────────────────────────────────────
     /// The operation would violate a uniqueness constraint.
-    #[error("Conflict: {0}")]
+    #[error("{0}")]
     Conflict(String),
 
     /// Input failed validation (empty name, malformed URL, etc.) — alias kept
     /// for internal use so sub-modules can construct this variant directly.
-    #[error("Validation error: {0}")]
+    #[error("{0}")]
     Validation(String),
 
     // ── Feed pipeline ────────────────────────────────────────────────────────
@@ -64,10 +64,6 @@ pub enum ApiError {
     /// An unexpected database error.
     #[error("Database error: {0}")]
     Database(String),
-
-    /// Alias used internally so sub-modules can write `ApiError::Db(...)`.
-    #[error("Database error: {0}")]
-    Db(String),
 }
 
 // ── Conversions ───────────────────────────────────────────────────────────────

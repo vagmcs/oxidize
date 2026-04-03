@@ -3,7 +3,8 @@
 use dioxus::prelude::*;
 
 use crate::ui_api::{
-    CategoryDto, FeedDto, create_category, delete_feed, list_categories, update_feed,
+    CategoryDto, FeedDto, create_category, delete_feed, friendly_error, list_categories,
+    update_feed,
 };
 
 // ─────────────────────────────────────────────────────────────
@@ -107,7 +108,7 @@ pub fn EditFeedModal(
                     match create_category(new_cat_name().trim().to_string()).await {
                         Ok(cat) => cat.id,
                         Err(e) => {
-                            modal_state.set(ModalState::Error(e.to_string()));
+                            modal_state.set(ModalState::Error(friendly_error(&e)));
                             return;
                         }
                     }
@@ -115,7 +116,7 @@ pub fn EditFeedModal(
             };
             match update_feed(feed_id, title, category_id).await {
                 Ok(_) => on_saved.call(()),
-                Err(e) => modal_state.set(ModalState::Error(e.to_string())),
+                Err(e) => modal_state.set(ModalState::Error(friendly_error(&e))),
             }
         });
     };
@@ -126,7 +127,7 @@ pub fn EditFeedModal(
         spawn(async move {
             match delete_feed(feed_id).await {
                 Ok(_) => on_deleted.call(()),
-                Err(e) => modal_state.set(ModalState::Error(e.to_string())),
+                Err(e) => modal_state.set(ModalState::Error(friendly_error(&e))),
             }
         });
     };

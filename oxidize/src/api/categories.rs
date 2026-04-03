@@ -22,7 +22,7 @@ pub use crate::db::category::Category;
 ///
 /// This is used to populate the sidebar and any category picker dropdowns.
 pub async fn list_categories(pool: &sqlx::SqlitePool) -> Result<Vec<Category>, ApiError> {
-    category::list(pool).await.map_err(|e| ApiError::from(e))
+    category::list(pool).await.map_err(ApiError::from)
 }
 
 /// Create a new category with the given name.
@@ -35,7 +35,7 @@ pub async fn list_categories(pool: &sqlx::SqlitePool) -> Result<Vec<Category>, A
 pub async fn create_category(pool: &sqlx::SqlitePool, name: &str) -> Result<Category, ApiError> {
     category::create(pool, name)
         .await
-        .map_err(|e| ApiError::from(e))
+        .map_err(ApiError::from)
 }
 
 /// Rename an existing category.
@@ -53,7 +53,7 @@ pub async fn rename_category(
 ) -> Result<Category, ApiError> {
     category::rename(pool, id, new_name)
         .await
-        .map_err(|e| ApiError::from(e))
+        .map_err(ApiError::from)
 }
 
 /// Delete a category by id.
@@ -69,5 +69,5 @@ pub async fn rename_category(
 pub async fn delete_category(pool: &sqlx::SqlitePool, id: i64) -> Result<(), ApiError> {
     category::delete(pool, id)
         .await
-        .map_err(|e| ApiError::from(e))
+        .map_err(ApiError::from)
 }

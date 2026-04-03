@@ -19,10 +19,7 @@ pub fn ReaderPane(
     show_search: Signal<bool>,
     on_search_select: EventHandler<i64>,
 ) -> Element {
-    let feeds_refresh = use_context::<FeedsRefresh>();
-
     let article_future = use_resource(move || async move {
-        let _ = feeds_refresh();
         match selected_article_id() {
             Some(id) => get_article(id).await,
             None => Ok(None),
@@ -42,6 +39,7 @@ pub fn ReaderPane(
     // Query owned here so results can be rendered outside the overflow-hidden
     // animation wrapper as an overlay.
     let mut search_query = use_signal(String::new);
+    let mut debounced_query = use_signal(String::new);
     let mut selected_idx: Signal<Option<usize>> = use_signal(|| None);
 
     // Reset selection whenever the query changes.
@@ -50,8 +48,24 @@ pub fn ReaderPane(
         selected_idx.set(None);
     });
 
+    // Debounce: propagate to debounced_query after 300 ms of inactivity.
+    // Empty queries are applied immediately so clearing the bar hides results at once.
+    use_effect(move || {
+        let query = search_query();
+        if query.trim().is_empty() {
+            debounced_query.set(String::new());
+            return;
+        }
+        spawn(async move {
+            let _ = document::eval("await new Promise(r => setTimeout(r, 300))").await;
+            if *search_query.peek() == query {
+                debounced_query.set(query);
+            }
+        });
+    });
+
     let search_results = use_resource(move || async move {
-        search_articles(search_query()).await
+        search_articles(debounced_query()).await
     });
 
     // `search_mounted` trails `show_search` on close so the CSS collapse
@@ -76,8 +90,11 @@ pub fn ReaderPane(
         Some(Ok(v)) if show_search() => v.clone(),
         _ => vec![],
     };
-    let is_loading = search_results.read().is_none() && !search_query().trim().is_empty();
-    let is_empty = matches!(&*search_results.read(), Some(Ok(v)) if v.is_empty())
+    let pending = debounced_query() != search_query();
+    let is_loading = !search_query().trim().is_empty()
+        && (pending || search_results.read().is_none());
+    let is_empty = !pending
+        && matches!(&*search_results.read(), Some(Ok(v)) if v.is_empty())
         && !search_query().trim().is_empty();
 
     rsx! {

@@ -36,6 +36,18 @@
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
+/// Extract a user-friendly message from a [`ServerFnError`].
+///
+/// Server functions wrap errors as `ServerFnError::ServerError(msg)`, whose
+/// `Display` impl prepends "error running server function: ".  This helper
+/// bypasses that wrapper and returns only the inner message.
+pub fn friendly_error(e: &ServerFnError) -> String {
+    match e {
+        ServerFnError::ServerError { message, .. } => message.clone(),
+        other => other.to_string(),
+    }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Boilerplate-reduction macros
 // ─────────────────────────────────────────────────────────────────────────────
@@ -316,8 +328,8 @@ pub async fn add_feed(
     };
 
     // Run the full discover → fetch → parse → persist pipeline.
-    let feed = match db_add_feed(&client, &pool, &url, resolved_category_id, title.as_deref()).await {
-        Ok(f) => f,
+    let (feed, article_count) = match db_add_feed(&client, &pool, &url, resolved_category_id, title.as_deref()).await {
+        Ok(result) => result,
         Err(e) => {
             use crate::api::feeds::FeedApiError;
             return match e {
@@ -329,14 +341,6 @@ pub async fn add_feed(
         }
     };
 
-    // Query the article count for this feed so the UI can report how many
-    // articles were imported on the first fetch.
-    let article_count: i64 = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM articles WHERE feed_id = ?")
-        .bind(feed.id)
-        .fetch_one(&pool)
-        .await
-        .unwrap_or(0);
-
     Ok(AddFeedResult::Added {
         feed: FeedDto {
             id: feed.id,
@@ -344,10 +348,10 @@ pub async fn add_feed(
             title: feed.title,
             category_id: feed.category_id,
             last_fetched: feed.last_fetched,
-            unread_count: article_count,
+            unread_count: article_count as i64,
             last_error: feed.last_error,
         },
-        article_count: article_count as usize,
+        article_count,
     })
 }
 
@@ -361,24 +365,14 @@ pub async fn update_feed(
     feed_id: i64,
     title: String,
     category_id: i64,
-) -> Result<FeedDto, ServerFnError> {
+) -> Result<(), ServerFnError> {
     use crate::api::feeds::update as db_update;
 
     let pool = extract_pool!();
 
-    let feed = db_update(&pool, feed_id, &title, category_id)
+    db_update(&pool, feed_id, &title, category_id)
         .await
-        .map_err(|e| ServerFnError::new(e.to_string()))?;
-
-    Ok(FeedDto {
-        id: feed.id,
-        url: feed.url,
-        title: feed.title,
-        category_id: feed.category_id,
-        last_fetched: feed.last_fetched,
-        unread_count: 0,
-        last_error: feed.last_error,
-    })
+        .map_err(|e| ServerFnError::new(e.to_string()))
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -485,7 +479,7 @@ pub async fn refresh_all_feeds() -> Result<usize, ServerFnError> {
     let mut total = 0usize;
     while let Some(res) = join_set.join_next().await {
         match res {
-            Ok((title, Ok(n))) => total += n,
+            Ok((_, Ok(n))) => total += n,
             Ok((title, Err(e))) => log::warn!("[refresh_all] feed '{title}' failed: {e}"),
             Err(e) => log::warn!("[refresh_all] task panicked: {e}"),
         }

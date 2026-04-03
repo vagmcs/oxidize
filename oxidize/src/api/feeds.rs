@@ -93,6 +93,37 @@ async fn resolve_and_parse(client: &Client, url: &str) -> Result<ParsedFeed, Fee
     Ok(parsed)
 }
 
+/// Bulk-insert parsed articles for a feed, logging and skipping failures.
+/// Returns the number of newly inserted articles.
+async fn bulk_insert_articles(
+    pool: &sqlx::SqlitePool,
+    feed_id: i64,
+    articles: &[crate::feed::ParsedArticle],
+) -> usize {
+    let mut inserted = 0usize;
+    for article in articles {
+        match crate::db::article::upsert_article(
+            pool,
+            feed_id,
+            &article.guid,
+            &article.title,
+            &article.link,
+            article.content.as_deref(),
+            article.author.as_deref(),
+            article.published_at.as_deref(),
+        )
+        .await
+        {
+            Ok(Some(_)) => inserted += 1,
+            Ok(None) => {}
+            Err(e) => {
+                log::warn!("[feeds] failed to insert article '{}': {e}", article.guid);
+            }
+        }
+    }
+    inserted
+}
+
 // ── Public API ────────────────────────────────────────────────────────────────
 
 /// Fetch `url`, parse it (with auto-discovery if needed), and return a
@@ -113,21 +144,21 @@ pub async fn preview_feed(client: &Client, url: &str) -> Result<FeedPreview, Fee
 /// Subscribe to a feed: fetch, parse, persist the feed row, and bulk-insert
 /// all articles found in the current document.
 ///
-/// Returns the newly created [`Feed`] row.
+/// Returns the newly created [`Feed`] row and the number of articles inserted.
 ///
 /// # Errors
 ///
 /// - [`FeedApiError::AlreadySubscribed`] if the (resolved) URL is already in
 ///   the database.
 /// - [`FeedApiError::Pipeline`] for any fetch / parse / discovery failure.
-/// - [`FeedApiError::Db`] for any database error.
+/// - [`FeedApiError::Database`] for any database error.
 pub async fn add_feed(
     client: &Client,
     pool: &sqlx::SqlitePool,
     url: &str,
     category_id: i64,
     title_override: Option<&str>,
-) -> Result<Feed, FeedApiError> {
+) -> Result<(Feed, usize), FeedApiError> {
     let parsed = resolve_and_parse(client, url).await?;
 
     // Reject duplicates with a friendly error before hitting the DB constraint.
@@ -150,30 +181,7 @@ pub async fn add_feed(
     // Persist the feed row.
     let feed = insert_feed(pool, &parsed.url, title, category_id, &now).await?;
 
-    // Bulk-insert all articles found in the current document.
-    let mut inserted = 0usize;
-    for article in &parsed.articles {
-        match crate::db::article::upsert_article(
-            pool,
-            feed.id,
-            &article.guid,
-            &article.title,
-            &article.link,
-            article.content.as_deref(),
-            article.author.as_deref(),
-            article.published_at.as_deref(),
-        )
-        .await
-        {
-            Ok(Some(_)) => inserted += 1,
-            Ok(None) => {} // duplicate — safe to ignore
-            Err(e) => {
-                // Log and continue rather than rolling back the feed row for a
-                // single bad article.
-                log::warn!("[feeds] failed to insert article '{}': {e}", article.guid);
-            }
-        }
-    }
+    let inserted = bulk_insert_articles(pool, feed.id, &parsed.articles).await;
 
     log::info!(
         "[feeds] subscribed to '{}' ({}) — inserted {inserted}/{} articles",
@@ -182,7 +190,7 @@ pub async fn add_feed(
         parsed.articles.len(),
     );
 
-    Ok(feed)
+    Ok((feed, inserted))
 }
 
 /// Return all feed subscriptions, ordered by title.
@@ -210,7 +218,7 @@ pub async fn update(
     feed_id: i64,
     title: &str,
     category_id: i64,
-) -> Result<Feed, FeedApiError> {
+) -> Result<(), FeedApiError> {
     Ok(update_feed(pool, feed_id, title, category_id).await?)
 }
 
@@ -242,27 +250,7 @@ pub async fn refresh_feed(
 
     let now = crate::util::time::now_rfc3339();
 
-    let mut new_count = 0usize;
-    for article in &parsed.articles {
-        match crate::db::article::upsert_article(
-            pool,
-            feed.id,
-            &article.guid,
-            &article.title,
-            &article.link,
-            article.content.as_deref(),
-            article.author.as_deref(),
-            article.published_at.as_deref(),
-        )
-        .await
-        {
-            Ok(Some(_)) => new_count += 1,
-            Ok(None) => {}
-            Err(e) => {
-                log::warn!("[feeds] refresh: failed to insert article '{}': {e}", article.guid);
-            }
-        }
-    }
+    let new_count = bulk_insert_articles(pool, feed.id, &parsed.articles).await;
 
     update_feed_last_fetched(pool, feed_id, &now).await?;
 

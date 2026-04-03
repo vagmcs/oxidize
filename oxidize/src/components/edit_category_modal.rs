@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use crate::ui_api::{CategoryDto, delete_category, rename_category};
+use crate::ui_api::{CategoryDto, delete_category, friendly_error, rename_category};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ModalState
@@ -73,7 +73,7 @@ pub fn EditCategoryModal(
         spawn(async move {
             match rename_category(cat_id, name).await {
                 Ok(_) => on_saved.call(()),
-                Err(e) => modal_state.set(ModalState::Error(e.to_string())),
+                Err(e) => modal_state.set(ModalState::Error(friendly_error(&e))),
             }
         });
     };
@@ -84,7 +84,7 @@ pub fn EditCategoryModal(
         spawn(async move {
             match delete_category(cat_id).await {
                 Ok(_) => on_deleted.call(()),
-                Err(e) => modal_state.set(ModalState::Error(e.to_string())),
+                Err(e) => modal_state.set(ModalState::Error(friendly_error(&e))),
             }
         });
     };

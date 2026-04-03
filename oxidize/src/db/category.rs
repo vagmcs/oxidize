@@ -94,19 +94,17 @@ pub async fn rename(pool: &SqlitePool, id: i64, new_name: &str) -> Result<Catego
         ));
     }
 
-    // Verify the category exists before attempting the update.
-    get(pool, id)
-        .await?
-        .ok_or_else(|| DbError::NotFound(format!("Category {id} not found")))?;
-
-    sqlx::query("UPDATE categories SET name = ? WHERE id = ?")
+    let rows = sqlx::query("UPDATE categories SET name = ? WHERE id = ?")
         .bind(new_name)
         .bind(id)
         .execute(pool)
         .await
-        .map_err(|e| {
-            map_unique_violation(e, format!("A category named '{new_name}' already exists"))
-        })?;
+        .map_err(|e| map_unique_violation(e, format!("A category named '{new_name}' already exists")))?
+        .rows_affected();
+
+    if rows == 0 {
+        return Err(DbError::NotFound(format!("Category {id} not found")));
+    }
 
     Ok(Category {
         id,
@@ -122,27 +120,25 @@ pub async fn rename(pool: &SqlitePool, id: i64, new_name: &str) -> Result<Catego
 /// - [`DbError::Conflict`] when the category still has feeds assigned to it.
 /// - [`DbError::Sqlx`]     for any other database error.
 pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), DbError> {
-    // Verify existence first so we can give a precise error.
-    get(pool, id)
-        .await?
-        .ok_or_else(|| DbError::NotFound(format!("Category {id} not found")))?;
-
-    // Reject deletion when feeds are still assigned.
-    let feed_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM feeds WHERE category_id = ?")
-        .bind(id)
-        .fetch_one(pool)
-        .await?;
-
-    if feed_count > 0 {
-        return Err(DbError::Conflict(format!(
-            "Cannot delete category {id}: {feed_count} feed(s) are still assigned to it"
-        )));
-    }
-
-    sqlx::query("DELETE FROM categories WHERE id = ?")
+    let rows = sqlx::query("DELETE FROM categories WHERE id = ?")
         .bind(id)
         .execute(pool)
-        .await?;
+        .await
+        .map_err(|e| {
+            if let sqlx::Error::Database(ref db_err) = e {
+                if db_err.is_foreign_key_violation() {
+                    return DbError::Conflict(
+                        "Move or delete all feeds in this category before deleting it.".to_string()
+                    );
+                }
+            }
+            DbError::Sqlx(e)
+        })?
+        .rows_affected();
+
+    if rows == 0 {
+        return Err(DbError::NotFound(format!("Category {id} not found")));
+    }
 
     Ok(())
 }

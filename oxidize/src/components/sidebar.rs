@@ -20,7 +20,7 @@ pub fn nav_color(active: bool) -> &'static str {
     if active {
         "var(--text-primary)"
     } else {
-        "var(--text-primary)"
+        "var(--text-muted)"
     }
 }
 

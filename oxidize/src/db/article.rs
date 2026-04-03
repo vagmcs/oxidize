@@ -271,7 +271,7 @@ pub async fn mark_article_read(pool: &SqlitePool, id: i64, is_read: bool) -> Res
         .rows_affected();
 
     if affected == 0 {
-        return Err(DbError::NotFound(format!("Article {id}")));
+        return Err(DbError::NotFound(format!("Article {id} not found")));
     }
 
     log::debug!("[article] marked article {id} is_read={is_read}");
@@ -293,7 +293,7 @@ pub async fn mark_article_pinned(
         .rows_affected();
 
     if affected == 0 {
-        return Err(DbError::NotFound(format!("Article {id}")));
+        return Err(DbError::NotFound(format!("Article {id} not found")));
     }
 
     log::debug!("[article] marked article {id} is_pinned={is_pinned}");

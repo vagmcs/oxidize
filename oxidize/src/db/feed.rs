@@ -116,19 +116,6 @@ pub async fn insert_feed(
     category_id: i64,
     last_fetched: &str,
 ) -> Result<Feed, DbError> {
-    // Verify the category exists before inserting.
-    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM categories WHERE id = ?")
-        .bind(category_id)
-        .fetch_one(pool)
-        .await
-        .map_err(DbError::Sqlx)?;
-
-    if count == 0 {
-        return Err(DbError::NotFound(format!(
-            "Category {category_id} not found"
-        )));
-    }
-
     let id = sqlx::query(
         "INSERT INTO feeds (url, title, category_id, last_fetched) VALUES (?, ?, ?, ?)",
     )
@@ -144,13 +131,18 @@ pub async fn insert_feed(
                 return DbError::Duplicate(format!("Feed with URL '{url}' already exists"));
             }
         }
-        DbError::Sqlx(e)
+        map_fk_violation(e, format!("Category {category_id} not found"))
     })?
     .last_insert_rowid();
 
-    get_feed(pool, id)
-        .await?
-        .ok_or_else(|| DbError::NotFound(format!("Feed {id} not found after insert")))
+    Ok(Feed {
+        id,
+        url: url.to_owned(),
+        title: title.to_owned(),
+        category_id,
+        last_fetched: last_fetched.to_owned(),
+        last_error: None,
+    })
 }
 
 /// Move a feed to a different category.
@@ -163,28 +155,17 @@ pub async fn move_feed_to_category(
     feed_id: i64,
     category_id: i64,
 ) -> Result<Feed, DbError> {
-    get_feed(pool, feed_id)
-        .await?
-        .ok_or_else(|| DbError::NotFound(format!("Feed {feed_id} not found")))?;
-
-    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM categories WHERE id = ?")
-        .bind(category_id)
-        .fetch_one(pool)
-        .await
-        .map_err(DbError::Sqlx)?;
-
-    if count == 0 {
-        return Err(DbError::NotFound(format!(
-            "Category {category_id} not found"
-        )));
-    }
-
-    sqlx::query("UPDATE feeds SET category_id = ? WHERE id = ?")
+    let rows = sqlx::query("UPDATE feeds SET category_id = ? WHERE id = ?")
         .bind(category_id)
         .bind(feed_id)
         .execute(pool)
         .await
-        .map_err(DbError::Sqlx)?;
+        .map_err(|e| map_fk_violation(e, format!("Category {category_id} not found")))?
+        .rows_affected();
+
+    if rows == 0 {
+        return Err(DbError::NotFound(format!("Feed {feed_id} not found")));
+    }
 
     get_feed(pool, feed_id)
         .await?
@@ -201,33 +182,21 @@ pub async fn update_feed(
     feed_id: i64,
     title: &str,
     category_id: i64,
-) -> Result<Feed, DbError> {
-    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM categories WHERE id = ?")
-        .bind(category_id)
-        .fetch_one(pool)
-        .await
-        .map_err(DbError::Sqlx)?;
-
-    if count == 0 {
-        return Err(DbError::NotFound(format!("Category {category_id} not found")));
-    }
-
+) -> Result<(), DbError> {
     let rows = sqlx::query("UPDATE feeds SET title = ?, category_id = ? WHERE id = ?")
         .bind(title)
         .bind(category_id)
         .bind(feed_id)
         .execute(pool)
         .await
-        .map_err(DbError::Sqlx)?
+        .map_err(|e| map_fk_violation(e, format!("Category {category_id} not found")))?
         .rows_affected();
 
     if rows == 0 {
         return Err(DbError::NotFound(format!("Feed {feed_id} not found")));
     }
 
-    get_feed(pool, feed_id)
-        .await?
-        .ok_or_else(|| DbError::NotFound(format!("Feed {feed_id} not found after update")))
+    Ok(())
 }
 
 /// Update the `last_fetched` timestamp on a feed after a successful poll.
@@ -274,6 +243,15 @@ pub async fn set_feed_error(
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
+fn map_fk_violation(e: sqlx::Error, msg: String) -> DbError {
+    if let sqlx::Error::Database(ref db_err) = e {
+        if db_err.is_foreign_key_violation() {
+            return DbError::NotFound(msg);
+        }
+    }
+    DbError::Sqlx(e)
+}
 
 fn row_to_feed(row: &sqlx::sqlite::SqliteRow) -> Result<Feed, DbError> {
     use sqlx::Row;
